@@ -1,0 +1,101 @@
+/* ===== layout.js — حماية الصفحات + السايد بار + الثيم + الحساب ===== */
+const THEMES = { classic: 'الأساسي', modern: 'حديث فاتح', victorian: 'فيكتوري' };
+const NAV_ITEMS = [
+  ['account', 'account.html', '👤', 'حسابي'],
+  ['study',   'study.html',   '📚', 'المذاكرة'],
+  ['stats',   'stats.html',   '📊', 'الإحصائيات'],
+  ['themes',  'themes.html',  '🎨', 'التصاميم'],
+];
+
+const App = {
+  user: null, profile: null,
+  esc: s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
+  points(p = App.profile){ return Math.floor(((p && p.study_minutes) || 0) / 60) * 10; },
+  shownName(p = App.profile){ return (p && (p.display_name || p.full_name)) || 'مستخدم'; },
+
+  avatar(p = App.profile, cls = ''){
+    const inner = p && p.avatar_url
+      ? `<img src="${App.esc(p.avatar_url)}" alt="">`
+      : App.esc(Array.from(App.shownName(p))[0] || '؟');
+    return `<span class="avatar ${cls}">${inner}</span>`;
+  },
+
+  applyTheme(t){
+    t = THEMES[t] ? t : 'classic';
+    document.documentElement.dataset.theme = t;
+    try{ localStorage.setItem('theme_hint', t); }catch(e){}
+  },
+
+  async loadProfile(){
+    for(let i = 0; i < 3; i++){
+      const { data } = await sb.from('profiles').select('*').eq('id', App.user.id).maybeSingle();
+      if(data){ App.profile = data; return; }
+      await new Promise(r => setTimeout(r, 700));
+    }
+    throw new Error('مفيش بروفايل للحساب ده — اتأكد إن الـ SQL اتنفذ كامل (trigger التسجيل).');
+  },
+
+  refreshNav(){
+    const box = document.getElementById('navUser');
+    if(!box || !App.profile) return;
+    box.innerHTML = `${App.avatar()}<div class="nav-user-text"><b>${App.esc(App.shownName())}</b><span>⭐ ${App.points()} نقطة</span></div>`;
+  },
+
+  injectNav(page){
+    document.body.classList.add('has-nav');
+    const nav = document.createElement('aside');
+    nav.className = 'app-nav';
+    nav.innerHTML =
+      `<div class="nav-brand">المنصه</div><div class="nav-user" id="navUser"></div>` +
+      NAV_ITEMS.map(([id, href, ic, label]) =>
+        `<a class="nav-link${id === page ? ' active' : ''}" href="${href}"><span>${ic}</span><b>${label}</b></a>`).join('') +
+      `<div class="nav-spacer"></div>` +
+      `<button class="nav-link nav-logout" id="logoutBtn"><span>🚪</span><b>تسجيل الخروج</b></button>`;
+    document.body.appendChild(nav);
+    document.getElementById('logoutBtn').addEventListener('click', App.logout);
+    App.refreshNav();
+  },
+
+  async logout(){
+    try{ await Store.flush(); }catch(e){}
+    await sb.auth.signOut();
+    location.replace('index.html');
+  },
+
+  async boot(page){
+    try{
+      const { data: { session } } = await sb.auth.getSession();
+      if(!session){ location.replace('index.html'); await new Promise(() => {}); }
+      App.user = session.user;
+      await Promise.all([Store.load(App.user.id), App.loadProfile()]);
+      App.applyTheme(App.profile.theme);
+      App.injectNav(page);
+
+      sb.channel('profile-' + App.user.id).on('postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'profiles', filter: 'id=eq.' + App.user.id },
+        p => {
+          App.profile = p.new;
+          App.applyTheme(p.new.theme);
+          App.refreshNav();
+          document.dispatchEvent(new CustomEvent('profile-changed'));
+        }).subscribe();
+
+      sb.auth.onAuthStateChange(ev => { if(ev === 'SIGNED_OUT') location.replace('index.html'); });
+    }catch(err){
+      console.error(err);
+      document.body.innerHTML = `<div class="boot-error"><h2>مقدرناش نحمّل حسابك</h2><p>${App.esc(err.message || err)}</p><button onclick="location.reload()">جرب تاني</button></div>`;
+      await new Promise(() => {});
+    }
+  },
+
+  /* بيحمل سكريبتات الصفحة بالترتيب بعد ما الحساب والداتا يجهزوا */
+  async loadScripts(list){
+    for(const src of list){
+      await new Promise((ok, fail) => {
+        const s = document.createElement('script');
+        s.src = src; s.onload = ok; s.onerror = () => fail(new Error('فشل تحميل ' + src));
+        document.body.appendChild(s);
+      });
+    }
+  },
+};

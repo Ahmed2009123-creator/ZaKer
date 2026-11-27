@@ -1,0 +1,99 @@
+/* ============ theme.css — المتغيرات + التصاميم الثلاثة ============
+   بيتحمل بعد base.css (في صفحة المذاكرة) وبيتطبق بالـ data-theme على <html> */
+
+:root{ /* الأساسي (كحلي/ذهبي) */
+  --bg:#101423; --bg-2:#171c33; --bg-3:#1e2440;
+  --bronze:#876F43; --gold:#E8C265; --gold-bright:#f3d484; --ivory:#F3EFE4;
+  --panel:rgba(255,255,255,.05); --panel-strong:rgba(255,255,255,.09); --panel-raised:rgba(255,255,255,.12);
+  --border-gold:rgba(232,194,101,.24); --border-gold-strong:rgba(232,194,101,.55);
+  --muted:#b4a888; --dim:#7d7461; --ink:#1a1f33; --wine:#7a2e3a; --wine-bright:#a8465a;
+  --soft-dark:rgba(0,0,0,.25); --side-bg:rgba(0,0,0,.15); --topbar-bg:rgba(16,20,35,.88);
+  --danger-text:#e6a3b1; --important-bg:rgba(122,46,58,.2); --on-badge:#F3EFE4;
+  --page-bg:radial-gradient(circle at 50% 0%,rgba(232,194,101,.10),transparent 55%),
+            radial-gradient(circle at 100% 100%,rgba(135,111,67,.14),transparent 55%),
+            linear-gradient(180deg,var(--bg-2) 0%,var(--bg) 45%,var(--bg-2) 100%);
+  --font-body:'Tajawal',sans-serif; --font-display:'Aref Ruqaa',serif; --font-mono:'IBM Plex Mono',monospace;
+  --radius:14px; --shadow:0 20px 60px rgba(0,0,0,.5);
+  color-scheme:dark;
+}
+
+/* ربط مكونات base.css بالمتغيرات (في الأساسي القيم نفسها اللي كانت مكتوبة، فمفيش تغيير) */
+body{ background-image:var(--page-bg); font-family:var(--font-body); }
+.day-flow{ background-image:var(--page-bg); }
+.side-subjects,.side-edit{ background:var(--side-bg); }
+.eyebrow,.task-add-row input[type="text"],.time-input,.stage-toggle .track,.side-item-glyph{ background:var(--soft-dark); }
+.flow-topbar{ background:var(--topbar-bg); }
+.custom-task.important{ background:var(--important-bg); }
+.custom-task-flag,.giveup-btn,.flow-remaining.low-time,.lostbox-status.empty,.box-note.empty{ color:var(--danger-text); }
+.item-accum-badge,.side-item-badge{ color:var(--on-badge); }
+.edit-stage-title{ text-shadow:none; }
+.time-input{ color-scheme:inherit; }
+.side-title,h1.title,.modal-title,.flow-remaining,.flow-stage-title,.brainrot-timer,.lostbox-clock,
+.order-no,.side-item-glyph,.sequence-order,.flow-subject-name,.adhkar-text{ font-family:var(--font-display); }
+.next-btn,.task-add-btn,.modal-option-btn,.utility-btn,.reroute-add-btn,.time-input,.start-btn,
+.task-add-row input[type="text"]{ font-family:var(--font-body); }
+
+/* ===================== حديث فاتح ===================== */
+html[data-theme="modern"]{
+  --bg:#f5f6f8; --bg-2:#ffffff; --bg-3:#ffffff;
+  --bronze:#8a94a8; --gold:#3451d1; --gold-bright:#4a67e8; --ivory:#1b2130;
+  --panel:#ffffff; --panel-strong:#f0f2f7; --panel-raised:#e8ebf3;
+  --border-gold:rgba(27,33,48,.12); --border-gold-strong:rgba(52,81,209,.5);
+  --muted:#5c6679; --dim:#8b94a6; --ink:#ffffff; --wine:#d6336c; --wine-bright:#d6336c;
+  --soft-dark:#f0f2f7; --side-bg:#fbfbfd; --topbar-bg:rgba(255,255,255,.92);
+  --danger-text:#c2255c; --important-bg:rgba(214,51,108,.08); --on-badge:#fff;
+  --page-bg:linear-gradient(180deg,#f8f9fb,#eceff4);
+  --font-display:'Tajawal',sans-serif; --font-mono:'Tajawal',sans-serif;
+  --radius:12px; --shadow:0 12px 40px rgba(20,30,60,.16);
+  color-scheme:light;
+}
+html[data-theme="modern"] .day-builder,
+html[data-theme="modern"] .modal-card,
+html[data-theme="modern"] .edit-stage-block,
+html[data-theme="modern"] .side-item{ box-shadow:0 1px 2px rgba(20,30,60,.06),0 6px 20px rgba(20,30,60,.05); }
+html[data-theme="modern"] .side-title,html[data-theme="modern"] h1.title,html[data-theme="modern"] .modal-title,
+html[data-theme="modern"] .flow-stage-title{ font-weight:800; }
+html[data-theme="modern"] .flow-stage-title{ color:var(--seal-live,var(--ivory)); }
+html[data-theme="modern"] .start-btn{ background:linear-gradient(180deg,var(--gold-bright),var(--gold)); }
+html[data-theme="modern"] .important-toggle input:checked + .box::after{ color:#fff; }
+html[data-theme="modern"] .edit-stage-head{
+  background:linear-gradient(90deg,color-mix(in srgb,var(--stage-color,transparent) 28%,transparent),transparent 140%); }
+html[data-theme="modern"] .lostbox-btn{ background:conic-gradient(var(--gold) var(--pct,100%),rgba(0,0,0,.1) 0); }
+html[data-theme="modern"] .brainrot-timer,html[data-theme="modern"] .lostbox-clock{ font-weight:800; }
+
+/* ===================== فيكتوري ===================== */
+html[data-theme="victorian"]{
+  --bg:#e9dcbe; --bg-2:#f4ead0; --bg-3:#f8f0dc;
+  --bronze:#a5802d; --gold:#7a2230; --gold-bright:#963445; --ivory:#2a1c10;
+  --panel:rgba(255,250,235,.55); --panel-strong:rgba(255,250,235,.8); --panel-raised:rgba(255,250,235,.95);
+  --border-gold:rgba(122,90,30,.38); --border-gold-strong:rgba(122,90,30,.75);
+  --muted:#5e4630; --dim:#8c7358; --ink:#f8edd2; --wine:#1f4a3a; --wine-bright:#2f6a52;
+  --soft-dark:rgba(122,90,30,.10); --side-bg:rgba(244,234,208,.75); --topbar-bg:rgba(244,234,208,.94);
+  --danger-text:#7a2230; --important-bg:rgba(31,74,58,.10); --on-badge:#f8edd2;
+  --page-bg:repeating-linear-gradient(45deg,rgba(120,90,40,.03) 0 2px,transparent 2px 5px),
+            radial-gradient(ellipse at 50% 35%,#f7eed6 0%,#e9dcbe 62%,#d6c49b 100%);
+  --font-body:'Amiri',serif; --font-display:'Aref Ruqaa',serif; --font-mono:'Amiri',serif;
+  --radius:5px; --shadow:0 14px 40px rgba(60,40,10,.35);
+  color-scheme:light;
+}
+html[data-theme="victorian"] body{ font-size:1.05rem; }
+html[data-theme="victorian"] :is(.eyebrow,.side-eyebrow,.flow-eyebrow,.item-tag,.custom-task-flag,.sequence-remaining,
+  .brainrot-slider-limit,.m-label){ font-family:var(--font-body); letter-spacing:0; }
+html[data-theme="victorian"] :is(.day-builder,.modal-card,.edit-stage-block,.side-item,.day-build-item,.flow-tasks){
+  border:3px double var(--border-gold-strong); border-radius:var(--radius);
+  box-shadow:inset 0 0 0 1px rgba(255,250,235,.6),0 2px 8px rgba(60,40,10,.12); }
+html[data-theme="victorian"] .day-build-item,html[data-theme="victorian"] .side-item{ border-width:1px; border-style:solid; }
+html[data-theme="victorian"] :is(.next-btn,.task-add-btn,.start-btn,.utility-btn,.reroute-add-btn,.stats-link,.modal-option-btn,.flow-link-btn){
+  border-radius:3px; font-family:var(--font-body); font-weight:700; }
+html[data-theme="victorian"] .start-btn{ background:linear-gradient(180deg,var(--gold-bright),var(--gold)); }
+html[data-theme="victorian"] .next-btn,html[data-theme="victorian"] .task-add-btn{
+  box-shadow:inset 0 0 0 2px rgba(248,237,210,.35); }
+html[data-theme="victorian"] :is(.item-action-btn,.mini-window-btn,.important-toggle .box,.custom-task .step-check,.task-add-row input[type="text"],.time-input){ border-radius:3px; }
+html[data-theme="victorian"] .edit-stage-head{
+  background:linear-gradient(90deg,color-mix(in srgb,var(--stage-color,transparent) 30%,transparent),transparent 140%); }
+html[data-theme="victorian"] header.top .sub::after,
+html[data-theme="victorian"] .page-head p::after{ content:"❦"; display:block; margin-top:8px; font-size:1.3rem; color:var(--bronze); }
+html[data-theme="victorian"] .lostbox-btn{ background:conic-gradient(var(--gold) var(--pct,100%),rgba(60,40,10,.15) 0); }
+html[data-theme="victorian"] .adhkar-text{ border:3px double var(--border-gold-strong); border-radius:5px; }
+html[data-theme="victorian"] .time-input,
+html[data-theme="victorian"] .task-add-row input[type="text"]{ background:rgba(255,250,235,.7); }
