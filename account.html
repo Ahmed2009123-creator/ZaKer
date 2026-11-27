@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#101423">
+<link rel="icon" href="ICON.png">
+<link rel="apple-touch-icon" href="ICON.png">
+<title>المنصه — حسابي</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&family=Aref+Ruqaa&family=Amiri:wght@400;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("theme_hint")||"classic"}catch(e){}</script>
+<link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/pages.css">
+</head>
+<body class="page">
+<main class="page-wrap">
+  <header class="page-head"><h1>حسابي</h1><p>بياناتك ونقاطك</p></header>
+
+  <section class="card">
+    <div class="acct-top">
+      <div class="acct-avatar-wrap">
+        <div id="acctAvatar"></div>
+        <button class="ghost-btn" id="changePhotoBtn" type="button">غيّر الصورة</button>
+        <input type="file" id="photoInput" accept="image/*" hidden>
+      </div>
+      <div class="acct-fields">
+        <label class="field">الاسم<input id="fullName" maxlength="60"></label>
+        <label class="field">الاسم الظاهر (Display name)<input id="displayName" maxlength="30"></label>
+        <label class="field">الإيميل<input id="email" dir="ltr" disabled></label>
+      </div>
+    </div>
+  </section>
+
+  <section class="card points-card">
+    <div class="points-num"><span id="pointsNum">0</span><small>نقطة</small></div>
+    <div class="points-side">
+      <b>كل 60 دقيقة مذاكرة = 10 نقاط</b>
+      <div class="bar"><i id="pointsBar"></i></div>
+      <div class="points-note" id="pointsNote"></div>
+    </div>
+  </section>
+
+  <div class="acct-actions">
+    <a class="primary-btn" href="study.html">ابدأ مذاكرة دلوقتي</a>
+    <a class="ghost-btn" href="stats.html">الإحصائيات</a>
+  </div>
+
+  <section class="card">
+    <h2>روابط المراحل (اختياري)</h2>
+    <div class="settings-grid">
+      <label class="field">رابط "لخص موادك" (مرحلة التلخيص)<input id="summariesUrl" dir="ltr" placeholder="https://..."></label>
+      <label class="field">رابط "اكتب اسألتك" (الأسئلة الصعبة)<input id="questionsUrl" dir="ltr" placeholder="https://..."></label>
+    </div>
+    <p class="hint">لو سبتهم فاضيين، الزرارين دول مش هيظهروا جوا المراحل.</p>
+  </section>
+
+  <div class="msg" id="msg" role="status"></div>
+  <button class="primary-btn" id="saveBtn" type="button">حفظ التعديلات</button>
+</main>
+
+<div class="crop-overlay hidden-view" id="cropModal">
+  <div class="crop-card">
+    <h3>اختار الجزء اللي هيظهر</h3>
+    <p>اسحب الصورة وكبّرها بالسلايدر</p>
+    <div class="crop-stage"><canvas id="cropCanvas" width="280" height="280"></canvas></div>
+    <input class="crop-zoom" id="cropZoom" type="range" min="1" max="3" step="0.01" value="1">
+    <div class="crop-actions">
+      <button class="primary-btn" id="cropSave" type="button">حفظ الصورة</button>
+      <button class="ghost-btn" id="cropCancel" type="button">إلغاء</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.50.0/dist/umd/supabase.js"></script>
+<script src="js/core.js"></script>
+<script src="js/layout.js"></script>
+<script>App.boot('account').then(() => App.loadScripts(['js/account.js']));</script>
+</body>
+</html>

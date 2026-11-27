@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#101423">
+<link rel="icon" href="ICON.png">
+<link rel="apple-touch-icon" href="ICON.png">
+<title>المنصه — التصاميم</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&family=Aref+Ruqaa&family=Amiri:wght@400;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("theme_hint")||"classic"}catch(e){}</script>
+<link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/pages.css">
+</head>
+<body class="page">
+<main class="page-wrap">
+  <header class="page-head"><h1>التصاميم</h1><p>اختيارك بيتطبق على كل أجهزتك</p></header>
+  <div class="theme-grid" id="themeGrid"></div>
+  <div class="msg" id="msg" role="status" style="text-align:center;margin-top:16px"></div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.50.0/dist/umd/supabase.js"></script>
+<script src="js/core.js"></script>
+<script src="js/layout.js"></script>
+<script>
+const INFO = {
+  classic:   ['الأساسي', 'كحلي غامق وذهبي — التصميم الأصلي'],
+  modern:    ['حديث فاتح', 'نظيف وهادي بخلفية فاتحة'],
+  victorian: ['فيكتوري', 'ورق عتيق وحبر وإطارات مزدوجة'],
+};
+App.boot('themes').then(() => {
+  const grid = document.getElementById('themeGrid');
+  const render = () => {
+    grid.innerHTML = Object.keys(INFO).map(id => `
+      <button type="button" class="theme-card${App.profile.theme === id ? ' active' : ''}" data-id="${id}">
+        <div class="tp tp-${id}"><i class="s"></i><i class="b1"></i><i class="b2"></i><i class="b3"></i><i class="btn"></i></div>
+        <b>${INFO[id][0]}</b><span>${INFO[id][1]}</span>
+      </button>`).join('');
+  };
+  render();
+  grid.addEventListener('click', async e => {
+    const card = e.target.closest('.theme-card'); if(!card) return;
+    const id = card.dataset.id, msg = document.getElementById('msg');
+    App.applyTheme(id); App.profile.theme = id; render();
+    const { error } = await sb.from('profiles').update({ theme: id }).eq('id', App.user.id);
+    msg.textContent = error ? 'التصميم اتغير هنا بس، ومعرفتش أحفظه: ' + error.message : '';
+  });
+  document.addEventListener('profile-changed', render);
+});
+</script>
+</body>
+</html>

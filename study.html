@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#101423">
+<link rel="icon" href="ICON.png">
+<link rel="apple-touch-icon" href="ICON.png">
+<title>المنصه — المذاكرة</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&family=Aref+Ruqaa&family=Amiri:wght@400;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("theme_hint")||"classic"}catch(e){}</script>
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/pages.css">
+</head>
+<body>
+
+<div class="thread"></div>
+
+<div class="shell">
+
+  <!-- ===== Left sidebar: all subjects ===== -->
+  <aside class="side-subjects" id="sideSubjects">
+    <div class="side-head">
+      <span class="side-eyebrow">موادك</span>
+      <h2 class="side-title">المذاكرة</h2>
+    </div>
+    <div class="side-list" id="sideList"></div>
+    <div class="side-hint">دوس على الماده لإضافتها لجدول اليوم</div>
+    <a class="stats-link" href="stats.html">📊 الإحصائيات</a>
+  </aside>
+
+  <!-- ===== Center: day builder ===== -->
+  <main class="wrap" id="homeView">
+    <header class="top">
+      <span class="eyebrow">جدولك اليوم</span>
+      <h1 class="title">ابنِ يومك</h1>
+      <p class="sub">اختار المواد بالترتيب، رتّبها زي ما يريحك، وابدأ.</p>
+    </header>
+
+    <section class="day-builder">
+      <ul class="day-build-list" id="dayList">
+        <li class="day-build-empty" id="dayEmptyMsg">لسه معملتش يوم النهاردة — دوس على ماده من الشمال</li>
+      </ul>
+
+      <button class="reset-btn start-btn" id="startDayBtn">ابدأ مذاكرة دلوقتي</button>
+    </section>
+
+    <footer>المنصه — علاج تعفن الدماغ يبدأ من هنا</footer>
+  </main>
+
+  <!-- ===== Right sidebar: stage / task editor for a subject ===== -->
+  <aside class="side-edit is-empty" id="editPanel">
+    <div class="edit-head">
+      <button class="modal-close" id="closeEditBtn">×</button>
+      <span class="side-eyebrow" id="editEyebrow">تعديل الماده</span>
+      <h2 class="side-title" id="editTitle"></h2>
+    </div>
+    <div class="edit-empty" id="editEmpty">اختر مادة لتعدلها</div>
+    <div class="edit-stages" id="editStages"></div>
+  </aside>
+
+</div>
+
+<!-- ===== Math variant chooser ===== -->
+<div class="modal-overlay hidden-view" id="mathModal">
+  <div class="modal-card">
+    <button class="modal-close" id="mathModalClose">×</button>
+    <div class="modal-title">الرياضيات</div>
+    <div class="modal-sub">اختار المسار اللي هتذاكره النهاردة</div>
+    <div class="modal-options" id="mathModalOptions"></div>
+  </div>
+</div>
+
+<!-- ===== Target finish time modal ===== -->
+<div class="modal-overlay hidden-view" id="timeModal">
+  <div class="modal-card">
+    <button class="modal-close" id="timeModalClose">×</button>
+    <div class="modal-title">هتخلص الساعة كام؟</div>
+    <div class="modal-sub">لو الوقت ده عدى وانت لسه ماخلصتش، اليوم هيقفل والباقي هيتراكم على المواد.</div>
+    <input type="time" id="targetTimeInput" class="time-input">
+    <button class="task-add-btn confirm-time-btn" id="confirmTimeBtn">تمام، يلا نبدأ</button>
+  </div>
+</div>
+
+<!-- ===== Full day-run flow overlay ===== -->
+<div class="day-flow hidden-view" id="dayFlow">
+  <div class="flow-topbar hidden-view" id="flowTopbar">
+    <div class="flow-topbar-main">
+      <button class="mini-window-btn" id="miniWindowBtn" title="افتح نافذة صغيرة بالوقت المتبقي">🪟</button>
+      <span class="flow-remaining" id="flowRemaining"></span>
+      <button class="mini-window-btn" id="sequenceBtn" title="تسلسل اليوم">📋</button>
+    </div>
+    <div class="flow-topbar-actions">
+      <div class="topbar-group">
+        <button class="utility-btn salah-btn" id="salahBtn" title="عشر دقايق للصلاة">🕌 الصلاة</button>
+        <button class="utility-btn halfbreak-btn" id="halfBreakBtn" title="نص ساعة استراحة (متاحة كل 3 ساعات)">🛋️ نص ساعة</button>
+      </div>
+      <div class="topbar-group">
+        <button class="utility-btn giveup-btn" id="giveUpBtn" title="إنهاء اليوم دلوقتي">🚪 مش قادر أكمل</button>
+        <button class="utility-btn reroute-btn" id="rerouteBtn" title="تغيير مسار باقي اليوم (3 مرات كحد أقصى)">🔀 تغيير المسار</button>
+      </div>
+    </div>
+  </div>
+  <div class="flow-stage-wrap" id="flowStageWrap"></div>
+</div>
+
+<!-- ===== End of day screen ===== -->
+<div class="modal-overlay hidden-view" id="endScreen">
+  <div class="modal-card end-card">
+    <div class="modal-title" id="endTitle"></div>
+    <div class="modal-sub" id="endBody"></div>
+    <button class="task-add-btn confirm-time-btn" id="endCloseBtn">تمام</button>
+  </div>
+</div>
+
+<!-- ===== Day sequence viewer ===== -->
+<div class="modal-overlay hidden-view" id="sequenceModal">
+  <div class="modal-card sequence-card">
+    <button class="modal-close" id="sequenceCloseBtn">×</button>
+    <div class="modal-title">تسلسل اليوم</div>
+    <div class="sequence-list" id="sequenceList"></div>
+  </div>
+</div>
+
+<!-- ===== Reroute (تغيير المسار) ===== -->
+<div class="modal-overlay hidden-view" id="rerouteModal">
+  <div class="modal-card reroute-card">
+    <button class="modal-close" id="rerouteCloseBtn">×</button>
+    <div class="modal-title">تغيير المسار</div>
+    <div class="modal-sub">رتب أو ضيف أو شيل مواد لباقي اليوم، وابدأ بالتسلسل الجديد من هنا</div>
+    <div class="reroute-add-row" id="rerouteAddRow"></div>
+    <ul class="reroute-list" id="rerouteList"></ul>
+    <button class="task-add-btn confirm-time-btn" id="rerouteConfirmBtn">ابدأ بالمسار الجديد</button>
+  </div>
+</div>
+
+<!-- ===== صندوق الوقت الضائع ===== -->
+<button class="lostbox-btn hidden-view" id="lostBoxBtn" title="صندوق الوقت الضائع"><span>📦</span></button>
+
+<div class="modal-overlay hidden-view" id="lostBoxModal">
+  <div class="modal-card lostbox-card">
+    <button class="modal-close" id="lostBoxCloseBtn">×</button>
+    <div class="modal-title">صندوق الوقت الضائع</div>
+    <div class="modal-sub">ساعة واحدة بس، بتتسحب منها الصلاة ونص الساعة وفترات الراحة. لما تخلص، الراحة بتتسحب من التايمر الأساسي.</div>
+    <div class="lostbox-clock" id="lostBoxClock">60:00</div>
+    <div class="lostbox-bar"><i id="lostBoxBar"></i></div>
+    <div class="lostbox-status" id="lostBoxStatus"></div>
+  </div>
+</div>
+
+<!-- ===== إشعارات جانبية ===== -->
+<div class="toast-stack" id="toastStack"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.50.0/dist/umd/supabase.js"></script>
+<script src="js/core.js"></script>
+<script src="js/layout.js"></script>
+<script>App.boot('study').then(() => App.loadScripts(['js/study.js', 'js/study-sync.js']));</script>
+</body>
+</html>
