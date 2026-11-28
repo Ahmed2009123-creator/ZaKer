@@ -186,6 +186,55 @@
   flowTopbar.querySelector('.flow-topbar-main').after(pts);
   let lastPts = App.points();
 
+  /* التليفون بس: زرار عائم تحت على الجنب التاني (جنب زرار الصندوق) بيفتح قايمة النقاط والإحصائيات في نص الشاشة */
+  const isPhone = App.isPhone();
+  let fab = null, pmBox = null, pmBody = null;
+  const fmtMin = m => m < 60 ? `${m} د` : (m % 60 ? `${Math.floor(m / 60)}س ${m % 60}د` : `${Math.floor(m / 60)}س`);
+  if(isPhone){
+    fab = document.createElement('button');
+    fab.className = 'lostbox-btn points-fab hidden-view';
+    fab.id = 'pointsFab';
+    fab.title = 'نقاطك';
+    fab.innerHTML = '<span>⭐</span>';
+    pmBox = document.createElement('div');
+    pmBox.className = 'modal-overlay hidden-view';
+    pmBox.id = 'pointsModal';
+    pmBox.innerHTML = '<div class="modal-card points-modal"><button class="modal-close" type="button">×</button>' +
+                      '<div class="modal-title">نقاطك</div><div id="pointsModalBody"></div></div>';
+    document.body.append(fab, pmBox);
+    pmBody = pmBox.querySelector('#pointsModalBody');
+    fab.addEventListener('click', () => { pmBox.classList.remove('hidden-view'); paintPoints(); });
+    pmBox.querySelector('.modal-close').addEventListener('click', () => pmBox.classList.add('hidden-view'));
+    pmBox.addEventListener('click', e => { if(e.target === pmBox) pmBox.classList.add('hidden-view'); });
+  }
+  function pointsBodyHtml(total, mins, counting){
+    let hist = [];
+    try{ hist = JSON.parse(Store.getItem(HISTORY_KEY) || '[]'); }catch(e){}
+    const today = new Date().toISOString().slice(0, 10);
+    const entries = hist.filter(r => r.date === today).flatMap(r => r.entries || [])
+      .filter(e => e.kind === 'subject' || e.kind === 'review');
+    const todayMin = entries.reduce((s, e) => s + e.minutes, 0);
+    const rows = entries.map(e =>
+      `<div class="pm-row"><span>${App.esc(e.displayName)}</span><span>${fmtMin(e.minutes)}${e.tasksTotal ? ` · ${e.tasksDone}/${e.tasksTotal}` : ''}</span></div>`).join('');
+    return `<div class="pm-num">${total}</div>
+      <div class="pm-sub">نقطة · ${counting ? '⏱ بيتحسب دلوقتي' : '⏸ واقف'}</div>
+      <div class="fp-bar" style="margin:12px 0 4px"><i style="width:${Math.min(100, mins / 60 * 100)}%"></i></div>
+      <div class="fp-note">${Math.floor(mins)} / 60 دقيقة للـ 10 نقاط الجايين</div>
+      <div class="pm-stats">
+        <div class="pm-row"><span>إجمالي وقت المذاكرة المحسوب</span><b>${fmtMin(App.profile.study_minutes || 0)}</b></div>
+        <div class="pm-row"><span>ذاكرت النهاردة (مواد خلصت)</span><b>${fmtMin(todayMin)}</b></div>
+      </div>
+      ${rows ? `<div class="pm-title">مواد النهاردة</div>${rows}` : '<div class="fp-note" style="margin-top:12px">لسه مخلصتش مادة النهاردة</div>'}`;
+  }
+  function paintFab(mins, total, counting){
+    if(!isPhone) return;
+    fab.classList.toggle('hidden-view', !flow);
+    fab.style.setProperty('--pct', Math.min(100, mins / 60 * 100) + '%');
+    if(!flow) pmBox.classList.add('hidden-view');
+    if(!pmBox.classList.contains('hidden-view')) pmBody.innerHTML = pointsBodyHtml(total, mins, counting);
+  }
+
+
   function isCounting(){
     if(!flow || flow.phase !== 'main') return false;
     const e = flow.subjects[flow.subjectIndex];
@@ -207,6 +256,7 @@
     pts.classList.toggle('idle', !counting);
     if(total > lastPts) celebrate(total - lastPts, total);
     lastPts = total;
+    paintFab(mins, total, counting);
   }
   setInterval(paintPoints, 1000);
   document.addEventListener('profile-changed', paintPoints);

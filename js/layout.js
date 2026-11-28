@@ -42,6 +42,12 @@ const App = {
     const coarse = matchMedia('(hover:none) and (pointer:coarse)').matches;
     return !(mobileUA || iPadOS || coarse);
   },
+  /* تليفون (مش تابلت): بنستخدمها عشان الزرار العائم للنقاط */
+  isPhone(){
+    const ua = navigator.userAgent || '';
+    if(/iPhone|iPod/.test(ua) || /Android.*Mobile/i.test(ua)) return true;
+    return matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 600;
+  },
   subjectsFor(track){ return (TRACKS[track] || TRACKS.prep).subjects.map(id => [id, CATALOG[id].name]); },
   async pickTrack(){
     const id = await UI.choose({
@@ -166,3 +172,5 @@ const App = {
     UI.hideSplash();
   },
 };
+
+document.documentElement.classList.toggle('is-phone', App.isPhone());

@@ -257,3 +257,24 @@ html[data-theme="victorian"] .ui-dialog{ border:3px double var(--border-gold-str
   body:has(.shell.with-edit) .m-header{ display:none; }
   body:has(.shell.with-edit){ padding-top:0; }
 }
+
+/* ----- شريط يوم المذاكرة: صف واحد مضغوط، والنقاط فوق اليمين (كمبيوتر وتابلت) ----- */
+html:not(.is-phone) .flow-topbar{ flex-direction:row; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 16px; padding:10px 18px; }
+html:not(.is-phone) .flow-topbar-actions{ display:contents; }
+html:not(.is-phone) .flow-points{ order:-1; min-width:200px; padding:6px 14px 8px; }
+html:not(.is-phone) .utility-btn{ padding:8px 14px; font-size:.78rem; }
+html:not(.is-phone) .mini-window-btn{ width:38px; height:38px; }
+html:not(.is-phone) .flow-remaining{ font-size:1.25rem; padding:4px 22px; }
+html:not(.is-phone) .flow-stage-wrap{ padding-top:28px; }
+
+/* ----- التليفون: النقاط في زرار عائم بدل الشريط ----- */
+html.is-phone .flow-points{ display:none; }
+.points-fab{ left:auto; right:22px; }
+#pointsModal{ z-index:120; }
+.points-modal{ max-width:380px; max-height:85vh; overflow-y:auto; }
+.pm-num{ font-family:var(--font-display); font-size:3.6rem; line-height:1; color:var(--gold-bright); }
+.pm-sub{ color:var(--muted); font-size:.85rem; margin-top:4px; }
+.pm-stats{ margin-top:16px; text-align:right; }
+.pm-title{ margin-top:16px; text-align:right; font-weight:800; font-size:.9rem; color:var(--gold-bright); }
+.pm-row{ display:flex; justify-content:space-between; gap:10px; padding:8px 0; border-bottom:1px solid var(--border-gold); font-size:.86rem; text-align:right; }
+.pm-row span{ color:var(--muted); } .pm-row b{ color:var(--ivory); }
