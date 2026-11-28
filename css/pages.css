@@ -250,3 +250,10 @@ html[data-theme="victorian"] .ui-dialog{ border:3px double var(--border-gold-str
 .fp-note{ font-size:.72rem; color:var(--dim); }
 .flow-points.pop{ animation:fpPop .9s ease; }
 @keyframes fpPop{ 0%{ transform:scale(1); } 25%{ transform:scale(1.14); box-shadow:0 0 0 6px color-mix(in srgb,var(--gold) 30%,transparent); } 100%{ transform:scale(1); box-shadow:none; } }
+
+/* ----- التليفون: لما صفحة تعديل المادة تفتح، الهيدر يختفي عشان زرار × يبان ----- */
+@media(max-width:900px){
+  .shell.with-edit .side-edit{ z-index:66; }
+  body:has(.shell.with-edit) .m-header{ display:none; }
+  body:has(.shell.with-edit){ padding-top:0; }
+}
