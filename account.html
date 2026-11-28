@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#101423">
 <link rel="icon" href="ICON.png">
 <link rel="apple-touch-icon" href="ICON.png">
-<title>المنصه — حسابي</title>
+<title>ZaKer — حسابي</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&family=Aref+Ruqaa&family=Amiri:wght@400;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="css/pages.css">
 </head>
 <body class="page">
+<div class="splash" id="splash"><div class="splash-brand">ZaKer</div><div class="spinner"></div><div class="splash-note"></div></div>
 <main class="page-wrap">
   <header class="page-head"><h1>حسابي</h1><p>بياناتك ونقاطك</p></header>
 
@@ -27,11 +28,24 @@
         <input type="file" id="photoInput" accept="image/*" hidden>
       </div>
       <div class="acct-fields">
-        <label class="field">الاسم<input id="fullName" maxlength="60"></label>
-        <label class="field">الاسم الظاهر (Display name)<input id="displayName" maxlength="30"></label>
+        <label class="field">الاسم الظاهر (Display name)
+          <input id="displayName" maxlength="30">
+          <span class="fhint">يظهر في السايد بار. تقدر تغيّره في أي وقت (مع استراحة 30 ثانية بين كل تغيير).</span>
+        </label>
+        <label class="field">الاسم
+          <input id="fullName" maxlength="60">
+          <span class="fhint" id="fullNameHint"></span>
+        </label>
         <label class="field">الإيميل<input id="email" dir="ltr" disabled></label>
       </div>
     </div>
+  </section>
+
+  <section class="card">
+    <h2>المرحلة الدراسية</h2>
+    <label class="field">موادك في المذاكرة بتتحدد على حسب مرحلتك
+      <select id="trackSelect"></select>
+    </label>
   </section>
 
   <section class="card points-card">
@@ -49,12 +63,9 @@
   </div>
 
   <section class="card">
-    <h2>روابط المراحل (اختياري)</h2>
-    <div class="settings-grid">
-      <label class="field">رابط "لخص موادك" (مرحلة التلخيص)<input id="summariesUrl" dir="ltr" placeholder="https://..."></label>
-      <label class="field">رابط "اكتب اسألتك" (الأسئلة الصعبة)<input id="questionsUrl" dir="ltr" placeholder="https://..."></label>
-    </div>
-    <p class="hint">لو سبتهم فاضيين، الزرارين دول مش هيظهروا جوا المراحل.</p>
+    <h2>روابط منصات المدرسين</h2>
+    <p class="hint" style="margin-top:0">حط روابط منصات المدرسين بتوعك علشان تظهرلك وانت بتذاكر. كل مادة تقدر تحط فيها لحد منصتين، وهيظهروا كأزرار جوا المادة باسم المنصة اللي تكتبه.</p>
+    <div id="platformsBox" class="plat-box"></div>
   </section>
 
   <div class="msg" id="msg" role="status"></div>
@@ -76,6 +87,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.50.0/dist/umd/supabase.js"></script>
 <script src="js/core.js"></script>
+<script src="js/ui.js"></script>
 <script src="js/layout.js"></script>
 <script>App.boot('account').then(() => App.loadScripts(['js/account.js']));</script>
 </body>

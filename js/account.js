@@ -3,6 +3,34 @@
   const $ = id => document.getElementById(id);
   const msg = (t, ok) => { const el = $('msg'); el.textContent = t; el.className = 'msg' + (t ? (ok ? ' ok' : ' err') : ''); };
 
+  const fmtLeft = sec => {
+    const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.ceil(sec % 3600 / 60);
+    return d > 0 ? `${d} يوم و${h} ساعة` : h > 0 ? `${h} ساعة و${m} دقيقة` : `${Math.max(1, m)} دقيقة`;
+  };
+  function mapErr(e){
+    const m = (e && e.message) || String(e); let x;
+    if((x = m.match(/NAME_LOCKED:(\d+)/))) return `الاسم متقفل، تقدر تغيّره بعد ${fmtLeft(+x[1])}`;
+    if((x = m.match(/DISPLAY_COOLDOWN:(\d+)/))) return `استنى ${x[1]} ثانية قبل ما تغيّر الاسم الظاهر تاني`;
+    if(/BAD_NAME/.test(m)) return 'الاسم لحد 60 حرف والاسم الظاهر لحد 30 حرف، ومينفعش يبقوا فاضيين';
+    if(/could not find the function/i.test(m)) return 'لازم تشغّل ملف الـ SQL الجديد في Supabase الأول';
+    return m;
+  }
+
+  /* ---------- عرض البيانات ---------- */
+  function nameLockLeft(){
+    const t = App.profile.name_changed_at;
+    if(!t) return 0;
+    const left = Math.ceil((new Date(t).getTime() + 7 * 86400000 - Date.now()) / 1000);
+    return left > 0 ? left : 0;
+  }
+  function paintNameLock(){
+    const left = nameLockLeft(), hint = $('fullNameHint');
+    $('fullName').disabled = left > 0;
+    hint.className = 'fhint' + (left > 0 ? ' lock' : '');
+    hint.textContent = left > 0
+      ? `الاسم متقفل، تقدر تغيّره بعد ${fmtLeft(left)}.`
+      : 'الاسم بيتغير مرة واحدة كل 7 أيام.';
+  }
   function paintLive(){
     const p = App.profile;
     $('acctAvatar').innerHTML = App.avatar(p, 'xl');
@@ -10,33 +38,102 @@
     const inHour = (p.study_minutes || 0) % 60;
     $('pointsBar').style.width = (inHour / 60 * 100) + '%';
     $('pointsNote').textContent = `باقي ${60 - inHour} دقيقة مذاكرة على الـ 10 نقاط الجايين`;
+    paintNameLock();
   }
   const p0 = App.profile;
-  $('fullName').value = p0.full_name || '';
   $('displayName').value = p0.display_name || '';
+  $('fullName').value = p0.full_name || '';
   $('email').value = App.user.email || '';
-  let st = {};
-  try{ st = JSON.parse(Store.getItem('almansa_settings') || '{}'); }catch(e){}
-  $('summariesUrl').value = st.summariesUrl || '';
-  $('questionsUrl').value = st.questionsUrl || '';
   paintLive();
   document.addEventListener('profile-changed', paintLive);
 
+  /* ---------- المرحلة الدراسية ---------- */
+  const ts = $('trackSelect');
+  ts.innerHTML = Object.entries(TRACKS).map(([id, t]) => `<option value="${id}">${t.label}</option>`).join('');
+  ts.value = p0.track;
+  ts.addEventListener('change', async () => {
+    const next = ts.value, prev = App.profile.track;
+    const ok = await UI.confirm({
+      title: 'تغيير المرحلة الدراسية', icon: '🎓', okText: 'غيّر',
+      message: `موادك في المذاكرة هتتغير لـ "${TRACKS[next].label}".\nاللي ذاكرته قبل كده فضل محفوظ.`,
+    });
+    if(!ok){ ts.value = prev; return; }
+    try{
+      await UI.busy('جاري التغيير…', async () => {
+        const { error } = await sb.from('profiles').update({ track: next }).eq('id', App.user.id);
+        if(error) throw error;
+        App.profile.track = next;
+      });
+      buildPlatforms();
+      msg('اتغيرت المرحلة ✓', true);
+    }catch(e){ ts.value = prev; msg(mapErr(e)); }
+  });
+
+  /* ---------- منصات المدرسين (لحد منصتين لكل مادة، حسب مرحلتك) ---------- */
+  function buildPlatforms(){
+    let plats = {};
+    try{ plats = JSON.parse(Store.getItem('almansa_platforms') || '{}'); }catch(e){}
+    $('platformsBox').innerHTML = App.subjectsFor(App.profile.track).map(([id, name]) =>
+      `<div class="plat-subject"><b>${App.esc(name)}</b>` +
+      [0, 1].map(i => {
+        const p = (plats[id] || [])[i] || {};
+        return `<div class="plat-row">
+          <input data-p="${id}:${i}:name" maxlength="30" placeholder="اسم المنصة${i ? ' (اختياري)' : ''}" value="${App.esc(p.name || '')}">
+          <input data-p="${id}:${i}:url" dir="ltr" placeholder="https://..." value="${App.esc(p.url || '')}">
+        </div>`;
+      }).join('') + `</div>`).join('');
+  }
+  buildPlatforms();
+
+  function collectPlatforms(){
+    let out = {};
+    try{ out = JSON.parse(Store.getItem('almansa_platforms') || '{}'); }catch(e){}
+    for(const [id, name] of App.subjectsFor(App.profile.track)){
+      const list = [];
+      for(const i of [0, 1]){
+        const n = document.querySelector(`[data-p="${id}:${i}:name"]`).value.trim();
+        const u = document.querySelector(`[data-p="${id}:${i}:url"]`).value.trim();
+        if(!n && !u) continue;
+        if(!n || !u) return { error: `كمّل اسم المنصة ورابطها في ${name}` };
+        if(!/^https?:\/\//i.test(u)) return { error: `الرابط في ${name} لازم يبدأ بـ http:// أو https://` };
+        list.push({ name: n, url: u });
+      }
+      if(list.length) out[id] = list; else delete out[id];
+    }
+    return { out };
+  }
+
   /* ---------- حفظ ---------- */
   $('saveBtn').addEventListener('click', async () => {
-    const full_name = $('fullName').value.trim(), display_name = $('displayName').value.trim();
-    const summariesUrl = $('summariesUrl').value.trim(), questionsUrl = $('questionsUrl').value.trim();
-    if(!full_name || !display_name) return msg('الاسم والاسم الظاهر مطلوبين');
-    if([summariesUrl, questionsUrl].some(u => u && !/^https?:\/\//i.test(u))) return msg('الروابط لازم تبدأ بـ http:// أو https://');
-    $('saveBtn').disabled = true; msg('');
-    const { error } = await sb.from('profiles').update({ full_name, display_name }).eq('id', App.user.id);
-    $('saveBtn').disabled = false;
-    if(error) return msg('معرفتش أحفظ: ' + error.message);
-    App.profile.full_name = full_name; App.profile.display_name = display_name;
-    Store.setItem('almansa_settings', JSON.stringify({ summariesUrl, questionsUrl }));
-    Store.flush();
-    App.refreshNav();
-    msg('اتحفظ ✓', true);
+    msg('');
+    const display = $('displayName').value.trim(), full = $('fullName').value.trim(), p = App.profile;
+    if(!display || !full) return msg('الاسم والاسم الظاهر مطلوبين');
+    const pl = collectPlatforms();
+    if(pl.error) return msg(pl.error);
+
+    const nameChanged = full !== p.full_name, dispChanged = display !== p.display_name;
+    if(nameChanged){
+      const ok = await UI.confirm({
+        title: 'تغيير الاسم', icon: '✏️', okText: 'أيوه، غيّره',
+        message: `هتغيّر اسمك لـ "${full}".\nبعد كده مش هتقدر تغيّره تاني قبل 7 أيام.`,
+      });
+      if(!ok) return;
+    }
+    try{
+      await UI.busy('جاري الحفظ…', async () => {
+        if(nameChanged || dispChanged){
+          const { data, error } = await sb.rpc('update_names', { p_full_name: full, p_display_name: display });
+          if(error) throw error;
+          Object.assign(App.profile, data);
+        }
+        Store.setItem('almansa_platforms', JSON.stringify(pl.out));
+        await Store.flush();
+      });
+      $('displayName').value = App.profile.display_name;
+      $('fullName').value = App.profile.full_name;
+      paintLive(); App.refreshNav();
+      msg('اتحفظ ✓', true);
+    }catch(e){ msg(mapErr(e)); }
   });
 
   /* ---------- قص ورفع الصورة ---------- */
@@ -56,14 +153,14 @@
     const f = e.target.files[0];
     e.target.value = '';
     if(!f) return;
-    if(f.size > 8 * 1024 * 1024) return msg('الصورة كبيرة، اختار صورة أقل من 8 ميجا');
+    if(f.size > 8 * 1024 * 1024) return UI.alert({ title: 'الصورة كبيرة', message: 'اختار صورة أقل من 8 ميجا.' });
     const url = URL.createObjectURL(f), im = new Image();
     im.onload = () => {
       img = im; base = Math.max(V / im.width, V / im.height); z = 1; zoom.value = 1;
       ox = (V - im.width * base) / 2; oy = (V - im.height * base) / 2;
       draw(); modal.classList.remove('hidden-view'); URL.revokeObjectURL(url);
     };
-    im.onerror = () => msg('معرفتش أفتح الصورة دي، جرب صورة تانية');
+    im.onerror = () => UI.alert({ title: 'مقدرتش أفتح الصورة', message: 'جرب صورة تانية (JPG أو PNG).' });
     im.src = url;
   });
   zoom.addEventListener('input', () => {
@@ -82,21 +179,23 @@
   $('cropCancel').addEventListener('click', () => modal.classList.add('hidden-view'));
 
   $('cropSave').addEventListener('click', async () => {
-    const btn = $('cropSave'); btn.disabled = true;
     const out = document.createElement('canvas'); out.width = out.height = 512;
     const k = 512 / V;
     out.getContext('2d').drawImage(img, ox * k, oy * k, img.width * base * z * k, img.height * base * z * k);
     const blob = await new Promise(r => out.toBlob(r, 'image/jpeg', 0.9));
-    const path = `${App.user.id}/avatar.jpg`;
-    const up = await sb.storage.from('avatars').upload(path, blob, { upsert: true, contentType: 'image/jpeg' });
-    if(up.error){ btn.disabled = false; return msg('فشل رفع الصورة: ' + up.error.message); }
-    const url = sb.storage.from('avatars').getPublicUrl(path).data.publicUrl + '?v=' + Date.now();
-    const { error } = await sb.from('profiles').update({ avatar_url: url }).eq('id', App.user.id);
-    btn.disabled = false;
-    if(error) return msg('الصورة اترفعت بس معرفتش أربطها بالحساب: ' + error.message);
-    App.profile.avatar_url = url;
-    paintLive(); App.refreshNav();
     modal.classList.add('hidden-view');
-    msg('الصورة اتغيرت ✓', true);
+    try{
+      await UI.busy('جاري رفع الصورة…', async () => {
+        const path = `${App.user.id}/avatar.jpg`;
+        const up = await sb.storage.from('avatars').upload(path, blob, { upsert: true, contentType: 'image/jpeg' });
+        if(up.error) throw up.error;
+        const url = sb.storage.from('avatars').getPublicUrl(path).data.publicUrl + '?v=' + Date.now();
+        const { error } = await sb.from('profiles').update({ avatar_url: url }).eq('id', App.user.id);
+        if(error) throw error;
+        App.profile.avatar_url = url;
+      });
+      paintLive(); App.refreshNav();
+      msg('الصورة اتغيرت ✓', true);
+    }catch(e){ UI.alert({ title: 'فشل رفع الصورة', message: mapErr(e) }); }
   });
 })();

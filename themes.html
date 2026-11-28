@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#101423">
 <link rel="icon" href="ICON.png">
 <link rel="apple-touch-icon" href="ICON.png">
-<title>المنصه — التصاميم</title>
+<title>ZaKer — التصاميم</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&family=Aref+Ruqaa&family=Amiri:wght@400;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="css/pages.css">
 </head>
 <body class="page">
+<div class="splash" id="splash"><div class="splash-brand">ZaKer</div><div class="spinner"></div><div class="splash-note"></div></div>
 <main class="page-wrap">
   <header class="page-head"><h1>التصاميم</h1><p>اختيارك بيتطبق على كل أجهزتك</p></header>
   <div class="theme-grid" id="themeGrid"></div>
@@ -23,6 +24,7 @@
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.50.0/dist/umd/supabase.js"></script>
 <script src="js/core.js"></script>
+<script src="js/ui.js"></script>
 <script src="js/layout.js"></script>
 <script>
 const INFO = {
@@ -48,6 +50,7 @@ App.boot('themes').then(() => {
     msg.textContent = error ? 'التصميم اتغير هنا بس، ومعرفتش أحفظه: ' + error.message : '';
   });
   document.addEventListener('profile-changed', render);
+  UI.hideSplash();
 });
 </script>
 </body>

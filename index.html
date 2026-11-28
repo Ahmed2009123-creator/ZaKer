@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#101423">
 <link rel="icon" href="ICON.png">
 <link rel="apple-touch-icon" href="ICON.png">
-<title>المنصه — تسجيل الدخول</title>
+<title>ZaKer — تسجيل الدخول</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&family=Aref+Ruqaa&family=Amiri:wght@400;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -16,17 +16,27 @@
 <link rel="stylesheet" href="css/pages.css">
 </head>
 <body class="page">
+<div class="splash" id="splash"><div class="splash-brand">ZaKer</div><div class="spinner"></div><div class="splash-note"></div></div>
 <div class="auth-wrap">
   <div class="card auth-card">
-    <h1 class="auth-brand">المنصه</h1>
+    <h1 class="auth-brand">ZaKer</h1>
     <p class="auth-sub">نظّم يومك، ذاكر، واجمع نقاطك</p>
     <div class="auth-tabs">
       <button type="button" id="tabLogin" class="active">دخول</button>
       <button type="button" id="tabSignup">حساب جديد</button>
     </div>
     <form class="auth-form" id="authForm" novalidate>
-      <label class="field signup-only hidden-view">الاسم<input id="fullName" autocomplete="name" maxlength="60"></label>
       <label class="field signup-only hidden-view">الاسم الظاهر (Display name)<input id="displayName" maxlength="30"></label>
+      <label class="field signup-only hidden-view">الاسم<input id="fullName" autocomplete="name" maxlength="60"></label>
+      <label class="field signup-only hidden-view">مرحلتك الدراسية
+        <select id="track">
+          <option value="">اختار...</option>
+          <option value="prep">إعدادي</option>
+          <option value="sci_science">ثانوي — علمي علوم</option>
+          <option value="sci_math">ثانوي — علمي رياضة</option>
+          <option value="arts">ثانوي — أدبي</option>
+        </select>
+      </label>
       <label class="field">الإيميل<input id="email" type="email" autocomplete="email" dir="ltr" required></label>
       <label class="field">الباسورد<input id="password" type="password" autocomplete="current-password" dir="ltr" minlength="6" required></label>
       <div class="msg" id="msg" role="status"></div>
@@ -36,6 +46,7 @@
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.50.0/dist/umd/supabase.js"></script>
 <script src="js/core.js"></script>
+<script src="js/ui.js"></script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
@@ -71,30 +82,37 @@
     e.preventDefault();
     const email = $('email').value.trim(), password = $('password').value;
     if(!email || !password) return show('اكتب الإيميل والباسورد');
-    $('submitBtn').disabled = true; show('');
+    show('');
     try{
       if(mode === 'login'){
-        const { data, error } = await sb.auth.signInWithPassword({ email, password });
-        if(error) throw error;
-        await route(data.session);
+        await UI.busy('جاري الدخول…', async () => {
+          const { data, error } = await sb.auth.signInWithPassword({ email, password });
+          if(error) throw error;
+          await route(data.session);
+        });
       } else {
-        const fullName = $('fullName').value.trim(), displayName = $('displayName').value.trim();
-        if(!fullName || !displayName) throw new Error('اكتب اسمك والاسم اللي هيظهر');
+        const displayName = $('displayName').value.trim(), fullName = $('fullName').value.trim(), track = $('track').value;
+        if(!displayName || !fullName) throw new Error('اكتب الاسم الظاهر واسمك');
+        if(!track) throw new Error('اختار مرحلتك الدراسية');
         if(password.length < 6) throw new Error('الباسورد لازم 6 حروف على الأقل');
-        const { data, error } = await sb.auth.signUp({ email, password, options: {
-          data: { full_name: fullName, display_name: displayName },
-          emailRedirectTo: location.href.split('#')[0].split('?')[0],
-        }});
-        if(error) throw error;
-        if(data.session) await route(data.session);
-        else show('اتبعتلك رسالة تأكيد على الإيميل. دوس على اللينك اللي فيها وبعدين ارجع هنا وادخل.', true);
+        await UI.busy('جاري إنشاء الحساب…', async () => {
+          const { data, error } = await sb.auth.signUp({ email, password, options: {
+            data: { full_name: fullName, display_name: displayName, track },
+            emailRedirectTo: location.href.split('#')[0].split('?')[0],
+          }});
+          if(error) throw error;
+          if(data.session) await route(data.session);
+          else show('اتبعتلك رسالة تأكيد على الإيميل. دوس على اللينك اللي فيها وبعدين ارجع هنا وادخل.', true);
+        });
       }
     }catch(err){ show(tr(err.message || String(err))); }
-    $('submitBtn').disabled = false;
   });
 
   // لو مسجل دخول بالفعل (أو راجع من لينك تأكيد الإيميل)
-  sb.auth.getSession().then(({ data: { session } }) => { if(session) route(session); });
+  sb.auth.getSession().then(({ data: { session } }) => {
+    if(session) route(session).catch(() => UI.hideSplash());
+    else UI.hideSplash();
+  });
 })();
 </script>
 </body>

@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#101423">
 <link rel="icon" href="ICON.png">
 <link rel="apple-touch-icon" href="ICON.png">
-<title>المنصه — المذاكرة</title>
+<title>ZaKer — المذاكرة</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&family=Aref+Ruqaa&family=Amiri:wght@400;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="css/pages.css">
 </head>
 <body>
+<div class="splash" id="splash"><div class="splash-brand">ZaKer</div><div class="spinner"></div><div class="splash-note"></div></div>
 
 <div class="thread"></div>
 
@@ -30,7 +31,6 @@
     </div>
     <div class="side-list" id="sideList"></div>
     <div class="side-hint">دوس على الماده لإضافتها لجدول اليوم</div>
-    <a class="stats-link" href="stats.html">📊 الإحصائيات</a>
   </aside>
 
   <!-- ===== Center: day builder ===== -->
@@ -49,7 +49,7 @@
       <button class="reset-btn start-btn" id="startDayBtn">ابدأ مذاكرة دلوقتي</button>
     </section>
 
-    <footer>المنصه — علاج تعفن الدماغ يبدأ من هنا</footer>
+    <footer>ZaKer — علاج تعفن الدماغ يبدأ من هنا</footer>
   </main>
 
   <!-- ===== Right sidebar: stage / task editor for a subject ===== -->
@@ -157,6 +157,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.50.0/dist/umd/supabase.js"></script>
 <script src="js/core.js"></script>
+<script src="js/ui.js"></script>
 <script src="js/layout.js"></script>
 <script>App.boot('study').then(() => App.loadScripts(['js/study.js', 'js/study-sync.js']));</script>
 </body>

@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#101423">
 <link rel="icon" href="ICON.png">
 <link rel="apple-touch-icon" href="ICON.png">
-<title>إحصائيات المنصه</title>
+<title>ZaKer — الإحصائيات</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&family=Aref+Ruqaa&family=Amiri:wght@400;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -16,9 +16,10 @@
 <link rel="stylesheet" href="css/pages.css">
 </head>
 <body class="page">
+<div class="splash" id="splash"><div class="splash-brand">ZaKer</div><div class="spinner"></div><div class="splash-note"></div></div>
 <main class="page-wrap">
   <header class="page-head">
-    <h1>إحصائيات المنصه</h1>
+    <h1>الإحصائيات</h1>
     <p>مين الأكثر ضغطًا ومين الأكثر راحة — بالأرقام</p>
   </header>
 
@@ -61,7 +62,19 @@
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.50.0/dist/umd/supabase.js"></script>
 <script src="js/core.js"></script>
+<script src="js/ui.js"></script>
 <script src="js/layout.js"></script>
-<script>App.boot('stats').then(() => App.loadScripts(['js/stats.js']));</script>
+<script>
+App.boot('stats').then(async () => {
+  // stats.js بيفضل زي ما هو؛ بنضيف بس كل مواد التصنيفات لقايمة المواد وقت التحميل
+  let src = await (await fetch('js/stats.js')).text();
+  const extra = Object.entries(CATALOG).map(([id, c]) => id + ':' + JSON.stringify({ name: c.name, seal: c.seal })).join(',\n  ');
+  src = src.replace('const SUBJECT_INFO = {', 'const SUBJECT_INFO = {\n  ' + extra + ',');
+  const s = document.createElement('script');
+  s.textContent = src;
+  document.body.appendChild(s);
+  UI.hideSplash();
+});
+</script>
 </body>
 </html>

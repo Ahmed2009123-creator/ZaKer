@@ -1,5 +1,27 @@
 /* ===== layout.js — حماية الصفحات + السايد بار + الثيم + الحساب ===== */
 const THEMES = { classic: 'الأساسي', modern: 'حديث فاتح', victorian: 'فيكتوري' };
+/* كل المواد الممكنة + المواد بتاعة كل تصنيف دراسي */
+const CATALOG = {
+  arabic:    { name:'اللغة العربية',   glyph:'ع', seal:'#A9C98C', tag:'نحو · بلاغة · نصوص' },
+  english:   { name:'اللغة الإنجليزية', glyph:'E', seal:'#C9A94A', tag:'Grammar · Vocab' },
+  math:      { name:'الرياضيات',       glyph:'ر', seal:'#7A1F33', tag:'جبر · هندسة' },
+  science:   { name:'العلوم',          glyph:'ع', seal:'#6FA58A', tag:'علوم متكاملة' },
+  social:    { name:'الدراسات',        glyph:'د', seal:'#B8864B', tag:'تاريخ · جغرافيا' },
+  physics:   { name:'الفيزياء',        glyph:'ف', seal:'#B97A4A', tag:'قوانين · مسائل' },
+  chemistry: { name:'الكيمياء',        glyph:'ك', seal:'#6E9BC4', tag:'تفاعلات · معادلات' },
+  biology:   { name:'الأحياء',         glyph:'ح', seal:'#7FB069', tag:'خلية · وراثة' },
+  history:   { name:'التاريخ',         glyph:'ت', seal:'#A8794F', tag:'أحداث · عصور' },
+  geography: { name:'الجغرافيا',       glyph:'ج', seal:'#5E9C9C', tag:'خرائط · مناخ' },
+  stats:     { name:'الإحصاء',         glyph:'إ', seal:'#9A7FC0', tag:'بيانات · احتمالات' },
+  lang2:     { name:'اللغة الثانية',   glyph:'L', seal:'#C27A9E', tag:'لغة أجنبية' },
+};
+const TRACKS = {
+  prep:        { label:'إعدادي',            subjects:['arabic','english','science','social','math'] },
+  sci_science: { label:'ثانوي — علمي علوم',  subjects:['arabic','english','physics','chemistry','biology','lang2'] },
+  sci_math:    { label:'ثانوي — علمي رياضة', subjects:['arabic','english','physics','chemistry','math','lang2'] },
+  arts:        { label:'ثانوي — أدبي',       subjects:['arabic','english','history','geography','stats','lang2'] },
+};
+
 const NAV_ITEMS = [
   ['account', 'account.html', '👤', 'حسابي'],
   ['study',   'study.html',   '📚', 'المذاكرة'],
@@ -11,7 +33,18 @@ const App = {
   user: null, profile: null,
   esc: s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
   points(p = App.profile){ return Math.floor(((p && p.study_minutes) || 0) / 60) * 10; },
-  shownName(p = App.profile){ return (p && (p.display_name || p.full_name)) || 'مستخدم'; },
+  shownName(p = App.profile){ return (p && p.display_name) || 'مستخدم'; },
+  subjectsFor(track){ return (TRACKS[track] || TRACKS.prep).subjects.map(id => [id, CATALOG[id].name]); },
+  async pickTrack(){
+    const id = await UI.choose({
+      title: 'اختار مرحلتك الدراسية',
+      message: 'هنظبطلك المواد على حسب مرحلتك، وتقدر تغيرها بعدين من إعدادات حسابك.',
+      options: Object.entries(TRACKS).map(([k, t]) => ({ id: k, label: t.label })),
+    });
+    const { error } = await sb.from('profiles').update({ track: id }).eq('id', App.user.id);
+    if(error) throw error;
+    App.profile.track = id;
+  },
 
   avatar(p = App.profile, cls = ''){
     const inner = p && p.avatar_url
@@ -46,7 +79,7 @@ const App = {
     const nav = document.createElement('aside');
     nav.className = 'app-nav';
     nav.innerHTML =
-      `<div class="nav-brand">المنصه</div><div class="nav-user" id="navUser"></div>` +
+      `<div class="nav-brand">ZaKer</div><div class="nav-user" id="navUser"></div>` +
       NAV_ITEMS.map(([id, href, ic, label]) =>
         `<a class="nav-link${id === page ? ' active' : ''}" href="${href}"><span>${ic}</span><b>${label}</b></a>`).join('') +
       `<div class="nav-spacer"></div>` +
@@ -57,8 +90,16 @@ const App = {
   },
 
   async logout(){
-    try{ await Store.flush(); }catch(e){}
-    await sb.auth.signOut();
+    const running = Store.getItem('almansa_flow_v1');
+    const ok = await UI.confirm({
+      title: 'تسجيل الخروج', icon: '🚪', okText: 'اخرج', danger: true,
+      message: 'متأكد إنك عايز تخرج من حسابك؟' + (running ? '\nيومك الشغال هيفضل محفوظ وتكمله لما تدخل تاني.' : ''),
+    });
+    if(!ok) return;
+    await UI.busy('جاري تسجيل الخروج…', async () => {
+      try{ await Store.flush(); }catch(e){}
+      await sb.auth.signOut();
+    });
     location.replace('index.html');
   },
 
@@ -70,6 +111,7 @@ const App = {
       await Promise.all([Store.load(App.user.id), App.loadProfile()]);
       App.applyTheme(App.profile.theme);
       App.injectNav(page);
+      if(!App.profile.track) await App.pickTrack();
 
       sb.channel('profile-' + App.user.id).on('postgres_changes',
         { event: 'UPDATE', schema: 'public', table: 'profiles', filter: 'id=eq.' + App.user.id },
@@ -97,5 +139,6 @@ const App = {
         document.body.appendChild(s);
       });
     }
+    UI.hideSplash();
   },
 };
