@@ -20,6 +20,43 @@
   const origSetupMini = setupMiniDoc;
   setupMiniDoc = function(win){ origSetupMini(win); win.document.title = 'ZaKer — الوقت المتبقي'; };
 
+  // إحصائيات المادة بتتسجل فورًا أول ما تخلص (مش لازم تستنى آخر اليوم)
+  const origMarkCompleted = markInstanceCompleted;
+  markInstanceCompleted = function(instanceId){
+    origMarkCompleted(instanceId);
+    if(!flow) return;
+    const i = flow.subjects.findIndex(s => s.instanceId === instanceId);
+    if(i >= 0){ closeEntryLog(i, Date.now()); Store.flush(); }
+  };
+
+  // النافذة الصغيرة (🪟) بتشتغل على الكمبيوتر بس
+  const miniNew = miniWindowBtn.cloneNode(true);
+  miniWindowBtn.replaceWith(miniNew);
+  if(App.isDesktop()){
+    miniNew.addEventListener('click', openMiniTimerWindow);
+  } else {
+    miniNew.classList.add('is-blocked');
+    miniNew.title = 'مش شغالة على التليفون أو التابلت';
+    miniNew.addEventListener('click', () => UI.toast({
+      icon: '🚫', duration: 4500,
+      message: 'النافذة الصغيرة مش بتشتغل على التليفون ولا التابلت — استخدمها من الكمبيوتر بس.',
+    }));
+  }
+
+  // أثناء علاج تعفن الدماغ: كل الأزرار متعطلة ماعدا "مش قادر أكمل"، وبتفتح أول ما وقت العلاج يخلص
+  function applyBrainrotLock(){
+    if(!flow) return;
+    const locked = flow.phase === 'brainrot' && !(flow.brainrotEndTime != null && Date.now() >= flow.brainrotEndTime);
+    sequenceBtn.disabled = locked;
+    lostBoxBtn.disabled = locked;
+    miniNew.disabled = locked;
+    if(locked){ salahBtn.disabled = true; halfBreakBtn.disabled = true; rerouteBtn.disabled = true; }
+    // لما القفل يخلص، الدالة الأصلية بترجّع الصلاة والنص ساعة وتغيير المسار لحالتهم الطبيعية في التيك الجاي
+  }
+  const origUtilityVisibility = updateUtilityButtonsVisibility;
+  updateUtilityButtonsVisibility = function(){ origUtilityVisibility(); applyBrainrotLock(); };
+  applyBrainrotLock();
+
   // زرار "مش قادر أكمل": لوحة تأكيد بتصميم الصفحة بدل confirm بتاعة المتصفح
   // (بنستبدل الزرار بنسخة منه عشان نشيل الـ listener القديم)
   const giveUpNew = giveUpBtn.cloneNode(true);
@@ -140,4 +177,38 @@
     pending -= m * 60000;
     if(typeof data === 'number'){ App.profile.study_minutes = data; App.refreshNav(); }
   }, TICK);
+  /* ---------- 4) عدّاد النقاط جوا يوم المذاكرة ---------- */
+  const pts = document.createElement('div');
+  pts.className = 'flow-points';
+  pts.id = 'flowPoints';
+  pts.innerHTML = '<div class="fp-top"><span class="fp-star">⭐</span><b class="fp-num">0</b><span class="fp-label">نقطة</span><span class="fp-state"></span></div>' +
+                  '<div class="fp-bar"><i></i></div><div class="fp-note"></div>';
+  flowTopbar.querySelector('.flow-topbar-main').after(pts);
+  let lastPts = App.points();
+
+  function isCounting(){
+    if(!flow || flow.phase !== 'main') return false;
+    const e = flow.subjects[flow.subjectIndex];
+    return !!e && (e.kind === 'subject' || e.kind === 'review');
+  }
+  function celebrate(diff, total){
+    pts.classList.remove('pop'); void pts.offsetWidth; pts.classList.add('pop');
+    UI.toast({ icon: '🎉', duration: 5000, message: `زوّدت ${diff} نقاط! مجموعك دلوقتي ${total} نقطة.` });
+    const r = pts.getBoundingClientRect();
+    burstConfetti(document, r.left + r.width / 2, r.top + r.height / 2);
+  }
+  function paintPoints(){
+    const total = App.points(), counting = isCounting();
+    const mins = ((App.profile.study_minutes || 0) % 60) + (counting ? Math.min(pending, 59999) / 60000 : 0);
+    pts.querySelector('.fp-num').textContent = total;
+    pts.querySelector('.fp-bar i').style.width = Math.min(100, mins / 60 * 100) + '%';
+    pts.querySelector('.fp-note').textContent = `${Math.floor(mins)} / 60 دقيقة للـ 10 نقاط الجايين`;
+    pts.querySelector('.fp-state').textContent = counting ? '⏱ بيتحسب' : '⏸ واقف';
+    pts.classList.toggle('idle', !counting);
+    if(total > lastPts) celebrate(total - lastPts, total);
+    lastPts = total;
+  }
+  setInterval(paintPoints, 1000);
+  document.addEventListener('profile-changed', paintPoints);
+  paintPoints();
 })();

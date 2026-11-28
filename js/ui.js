@@ -74,6 +74,17 @@ const UI = (() => {
       try{ return await fn(); }
       finally{ if(--busyN === 0){ busyEl.remove(); busyEl = null; } }
     },
+    /* إشعار صغير بيطلع من تحت الشاشة */
+    toast({ message = '', icon = 'ℹ️', duration = 4000 } = {}){
+      let st = document.getElementById('uiToasts');
+      if(!st){ st = document.createElement('div'); st.id = 'uiToasts'; st.className = 'ui-toasts'; document.body.appendChild(st); }
+      const el = document.createElement('div');
+      el.className = 'ui-toast';
+      el.innerHTML = `<span>${icon}</span><div>${esc(message)}</div>`;
+      st.appendChild(el);
+      requestAnimationFrame(() => el.classList.add('show'));
+      setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.remove(), 350); }, duration);
+    },
     hideSplash(){
       const s = document.getElementById('splash');
       if(!s) return;

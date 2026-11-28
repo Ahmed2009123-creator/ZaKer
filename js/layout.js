@@ -34,6 +34,14 @@ const App = {
   esc: s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
   points(p = App.profile){ return Math.floor(((p && p.study_minutes) || 0) / 60) * 10; },
   shownName(p = App.profile){ return (p && p.display_name) || 'مستخدم'; },
+  /* كمبيوتر ولا لأ (تليفون / تابلت / أي جهاز لمس) */
+  isDesktop(){
+    const ua = navigator.userAgent || '';
+    const mobileUA = /Android|iPhone|iPad|iPod|Mobile|Tablet|Silk|Kindle|webOS/i.test(ua);
+    const iPadOS = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;
+    const coarse = matchMedia('(hover:none) and (pointer:coarse)').matches;
+    return !(mobileUA || iPadOS || coarse);
+  },
   subjectsFor(track){ return (TRACKS[track] || TRACKS.prep).subjects.map(id => [id, CATALOG[id].name]); },
   async pickTrack(){
     const id = await UI.choose({
@@ -77,14 +85,30 @@ const App = {
   injectNav(page){
     document.body.classList.add('has-nav');
     const nav = document.createElement('aside');
-    nav.className = 'app-nav';
+    nav.className = 'app-nav'; nav.id = 'appNav';
     nav.innerHTML =
-      `<div class="nav-brand">ZaKer</div><div class="nav-user" id="navUser"></div>` +
+      `<button class="nav-close" id="navClose" type="button" aria-label="إغلاق">×</button><div class="nav-brand">ZaKer</div><div class="nav-user" id="navUser"></div>` +
       NAV_ITEMS.map(([id, href, ic, label]) =>
         `<a class="nav-link${id === page ? ' active' : ''}" href="${href}"><span>${ic}</span><b>${label}</b></a>`).join('') +
       `<div class="nav-spacer"></div>` +
       `<button class="nav-link nav-logout" id="logoutBtn"><span>🚪</span><b>تسجيل الخروج</b></button>`;
-    document.body.appendChild(nav);
+    /* التليفون: هيدر فوق (لوجو + اسم + زرار 3 شرطات) والسايد بار بيفتح من الزرار */
+    const head = document.createElement('header');
+    head.className = 'm-header';
+    head.innerHTML = `<button class="m-burger" id="mBurger" type="button" aria-label="القايمة" aria-expanded="false"><i></i><i></i><i></i></button>
+      <div class="m-brand"><img src="ICON.png" alt="" onerror="this.remove()"><b>ZaKer</b></div>`;
+    const backdrop = document.createElement('div');
+    backdrop.className = 'nav-backdrop';
+    document.body.append(head, nav, backdrop);
+    const setOpen = o => {
+      document.body.classList.toggle('nav-open', o);
+      document.getElementById('mBurger').setAttribute('aria-expanded', String(o));
+    };
+    document.getElementById('mBurger').addEventListener('click', () => setOpen(!document.body.classList.contains('nav-open')));
+    backdrop.addEventListener('click', () => setOpen(false));
+    document.getElementById('navClose').addEventListener('click', () => setOpen(false));
+    addEventListener('keydown', e => { if(e.key === 'Escape') setOpen(false); });
+    matchMedia('(min-width:901px)').addEventListener('change', e => { if(e.matches) setOpen(false); });
     document.getElementById('logoutBtn').addEventListener('click', App.logout);
     App.refreshNav();
   },
