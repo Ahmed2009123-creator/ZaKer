@@ -48,6 +48,30 @@ const UI = (() => {
     alert({ title = 'تنبيه', message = '', okText = 'تمام', icon = '⚠️' } = {}){
       return dialog({ icon, title, message, dismissValue: true, buttons: [{ text: okText, cls: 'primary-btn', value: true }] });
     },
+    /* لوحة إدخال إجبارية (من غير إلغاء) مع قواعد وتحقق قبل القبول */
+    form({ title, icon = '', message = '', rules = [], initial = '', placeholder = '', okText = 'حفظ', validate, submit, maxLength = 12 }){
+      return new Promise(res => {
+        const ov = open(
+          (icon ? `<div class="ui-icon">${icon}</div>` : '') +
+          `<h3 class="ui-title">${esc(title)}</h3><p class="ui-msg">${esc(message)}</p>` +
+          (rules.length ? `<ul class="ui-rules">${rules.map(r => `<li>${esc(r)}</li>`).join('')}</ul>` : '') +
+          `<input class="ui-input" type="text" autocomplete="off" maxlength="${maxLength}" placeholder="${esc(placeholder)}" value="${esc(initial)}">` +
+          `<div class="ui-err"></div><div class="ui-actions"><button type="button" class="primary-btn">${esc(okText)}</button></div>`);
+        const input = ov.querySelector('.ui-input'), err = ov.querySelector('.ui-err'), btn = ov.querySelector('.primary-btn');
+        const run = async () => {
+          const v = input.value.trim();
+          const e = validate ? validate(v) : '';
+          if(e){ err.textContent = e; return; }
+          btn.disabled = true; err.textContent = '';
+          try{ if(submit) await submit(v); ov.remove(); res(v); }
+          catch(x){ btn.disabled = false; err.textContent = (x && x.message) || String(x); }
+        };
+        btn.addEventListener('click', run);
+        input.addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); run(); } });
+        input.addEventListener('input', () => { err.textContent = ''; });
+        setTimeout(() => input.focus(), 50);
+      });
+    },
     /* اختيار إجباري من قايمة (من غير إلغاء) */
     choose({ title, message = '', options }){
       return new Promise(res => {

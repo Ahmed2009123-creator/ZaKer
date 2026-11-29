@@ -11,7 +11,8 @@
     const m = (e && e.message) || String(e); let x;
     if((x = m.match(/NAME_LOCKED:(\d+)/))) return `الاسم متقفل، تقدر تغيّره بعد ${fmtLeft(+x[1])}`;
     if((x = m.match(/DISPLAY_COOLDOWN:(\d+)/))) return `استنى ${x[1]} ثانية قبل ما تغيّر الاسم الظاهر تاني`;
-    if(/BAD_NAME/.test(m)) return 'الاسم لحد 60 حرف والاسم الظاهر لحد 30 حرف، ومينفعش يبقوا فاضيين';
+    if(/BAD_DISPLAY_NAME/.test(m)) return 'الاسم الظاهر لازم يكون 4 لـ 8 خانات: حروف وأرقام و _ فقط';
+    if(/BAD_NAME/.test(m)) return 'الاسم الأساسي لحد 60 حرف ومينفعش يبقى فاضي';
     if(/could not find the function/i.test(m)) return 'لازم تشغّل ملف الـ SQL الجديد في Supabase الأول';
     return m;
   }
@@ -108,6 +109,8 @@
     msg('');
     const display = $('displayName').value.trim(), full = $('fullName').value.trim(), p = App.profile;
     if(!display || !full) return msg('الاسم والاسم الظاهر مطلوبين');
+    const dnErr = App.checkDisplayName(display);
+    if(dnErr) return msg(dnErr);
     const pl = collectPlatforms();
     if(pl.error) return msg(pl.error);
 

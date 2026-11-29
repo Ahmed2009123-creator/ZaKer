@@ -34,6 +34,42 @@ const App = {
   esc: s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
   points(p = App.profile){ return Math.floor(((p && p.study_minutes) || 0) / 60) * 10; },
   shownName(p = App.profile){ return (p && p.display_name) || 'مستخدم'; },
+  /* الاسم الظاهر: حروف وأرقام و _ فقط، من 4 لـ 8 */
+  checkDisplayName(v){
+    if(/\s/.test(v)) return 'الاسم مينفعش فيه مسافات.';
+    if(/[^\p{L}\p{N}_]/u.test(v)) return 'الاسم مينفعش فيه رموز — بس حروف وأرقام وعلامة _ .';
+    const n = Array.from(v).length;
+    if(n < 4) return 'الاسم لازم يكون 4 خانات على الأقل.';
+    if(n > 8) return 'الاسم لازم يكون 8 خانات على الأكتر.';
+    return '';
+  },
+  errText(e){
+    const m = (e && e.message) || String(e); let x;
+    if((x = m.match(/DISPLAY_COOLDOWN:(\d+)/))) return `استنى ${x[1]} ثانية وجرب تاني.`;
+    if(/BAD_DISPLAY_NAME/.test(m)) return 'الاسم مش مطابق للشروط.';
+    if(/could not find the function/i.test(m)) return 'لازم تشغّل ملف الـ SQL الجديد في Supabase الأول.';
+    return m;
+  },
+  /* لو الاسم الظاهر مش مطابق للشروط: لوحة إجبارية لتغييره */
+  async fixDisplayName(){
+    const cur = App.profile.display_name || '';
+    await UI.form({
+      title: 'لازم تغيّر الاسم الظاهر', icon: '✏️', okText: 'حفظ الاسم', maxLength: 12,
+      message: 'اسمك الحالي مش مطابق للشروط الجديدة، ولازم تغيّره عشان تكمل.',
+      rules: ['حروف وأرقام وعلامة _ بس (من غير مسافات أو رموز)',
+              'من 4 لـ 8 خانات، والحروف والأرقام و _ كلهم بيتحسبوا'],
+      initial: Array.from(cur.replace(/[^\p{L}\p{N}_]/gu, '')).slice(0, 8).join(''),
+      validate: App.checkDisplayName,
+      submit: async v => {
+        try{
+          const { data, error } = await sb.rpc('update_names', { p_full_name: App.profile.full_name, p_display_name: v });
+          if(error) throw error;
+          Object.assign(App.profile, data);
+        }catch(e){ throw new Error(App.errText(e)); }
+        App.refreshNav();
+      },
+    });
+  },
   /* كمبيوتر ولا لأ (تليفون / تابلت / أي جهاز لمس) */
   isDesktop(){
     const ua = navigator.userAgent || '';
@@ -142,6 +178,7 @@ const App = {
       App.applyTheme(App.profile.theme);
       App.injectNav(page);
       if(!App.profile.track) await App.pickTrack();
+      if(App.checkDisplayName(App.profile.display_name || '')) await App.fixDisplayName();
 
       sb.channel('profile-' + App.user.id).on('postgres_changes',
         { event: 'UPDATE', schema: 'public', table: 'profiles', filter: 'id=eq.' + App.user.id },

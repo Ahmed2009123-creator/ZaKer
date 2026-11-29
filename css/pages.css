@@ -278,3 +278,11 @@ html.is-phone .flow-points{ display:none; }
 .pm-title{ margin-top:16px; text-align:right; font-weight:800; font-size:.9rem; color:var(--gold-bright); }
 .pm-row{ display:flex; justify-content:space-between; gap:10px; padding:8px 0; border-bottom:1px solid var(--border-gold); font-size:.86rem; text-align:right; }
 .pm-row span{ color:var(--muted); } .pm-row b{ color:var(--ivory); }
+
+/* ----- لوحة الإدخال الإجبارية ----- */
+.ui-rules{ text-align:right; margin:0 0 14px; padding:12px 30px 12px 14px; background:var(--soft-dark); border:1px solid var(--border-gold);
+  border-radius:12px; font-size:.85rem; line-height:1.9; color:var(--ivory); }
+.ui-input{ width:100%; background:var(--soft-dark); border:1px solid var(--border-gold); border-radius:10px; padding:12px 14px; color:var(--ivory);
+  font-family:inherit; font-size:1.05rem; text-align:center; outline:none; }
+.ui-input:focus{ border-color:var(--gold); box-shadow:0 0 0 3px color-mix(in srgb,var(--gold) 22%,transparent); }
+.ui-err{ color:var(--danger-text); min-height:1.4em; font-size:.84rem; margin:8px 0 12px; line-height:1.6; }
