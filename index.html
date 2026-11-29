@@ -26,8 +26,8 @@
       <button type="button" id="tabSignup">حساب جديد</button>
     </div>
     <form class="auth-form" id="authForm" novalidate>
-      <label class="field signup-only hidden-view">الاسم الظاهر (Display name)<input id="displayName" maxlength="8"><span class="fhint">لحد 8 خانات، وممكن يتكرر مع مستخدمين تانيين. من غير رموز زي @ و .</span></label>
-      <label class="field signup-only hidden-view">اسم المستخدم (Name)<input id="fullName" autocomplete="username" maxlength="8" dir="ltr"><span class="fhint">فريد (محدش يقدر ياخده بعدك): 4 لـ 8 خانات، حروف وأرقام و _ فقط، من غير مسافات أو رموز.</span></label>
+      <label class="field signup-only hidden-view">الاسم الظاهر (Display name)<input id="displayName" maxlength="8"><span class="fhint">من خانة واحدة لحد 8 خانات، وممكن يتكرر مع مستخدمين تانيين. من غير رموز زي @ و .</span></label>
+      <label class="field signup-only hidden-view">اسم المستخدم (Name)<input id="fullName" autocomplete="username" maxlength="16" dir="ltr"><span class="fhint">فريد (محدش يقدر ياخده بعدك): 4 لـ 16 خانة، حروف وأرقام و _ فقط، من غير مسافات أو رموز.</span></label>
       <label class="field signup-only hidden-view">مرحلتك الدراسية
         <select id="track">
           <option value="">اختار...</option>
@@ -72,7 +72,7 @@
     if(/[^\p{L}\p{N}_]/u.test(v)) return 'اسم المستخدم مينفعش فيه رموز — بس حروف وأرقام وعلامة _';
     const n = Array.from(v).length;
     if(n < 4) return 'اسم المستخدم لازم يكون 4 خانات على الأقل';
-    if(n > 8) return 'اسم المستخدم لازم يكون 8 خانات على الأكتر';
+    if(n > 16) return 'اسم المستخدم لازم يكون 16 خانة على الأكتر';
     return '';
   }
   function dnError(v){
@@ -84,7 +84,21 @@
   const tr = m => AR[m] || (/rate limit/i.test(m) ? 'بعتنا رسايل كتير، استنى شوية وجرب تاني' : m);
 
   /* بعد الدخول: لو في يوم مذاكرة شغال على أي جهاز، ندخل عليه علطول */
+  // قاطع لفّة: لو الصفحة اترحّلت أكتر من 3 مرات في 20 ثانية، نمسح الجلسة ونوقف
+  function loopGuard(){
+    const now = Date.now();
+    let a = [];
+    try{ a = JSON.parse(sessionStorage.getItem('zk_routes') || '[]'); }catch(e){}
+    a = a.filter(t => now - t < 20000); a.push(now);
+    try{ sessionStorage.setItem('zk_routes', JSON.stringify(a)); }catch(e){}
+    return a.length > 3;
+  }
   async function route(session){
+    if(loopGuard()){
+      Auth.hardClear();
+      try{ sessionStorage.removeItem('zk_routes'); }catch(e){}
+      throw new Error('LOOP');
+    }
     await Store.load(session.user.id);
     location.replace(Store.getItem('almansa_flow_v1') ? 'study.html' : 'account.html');
   }
@@ -160,13 +174,19 @@
   if(params.get('pwconfirm')){
     confirmPasswordChange();
   } else {
+    if(params.get('reset')){ Auth.hardClear(); show('اتمسحت الجلسة القديمة من المتصفح. ادخل بحسابك.', true); }
+    if(params.get('expired')) show('الجلسة انتهت (ممكن الباسورد اتغير من جهاز تاني). ادخل تاني.');
     if(params.get('pw') === 'changed') show('الباسورد اتغير — ادخل بالباسورد الجديد.', true);
     if(params.get('deleted')) show('اتحذف حسابك نهائيًا. تقدر تعمل حساب جديد بنفس الإيميل.', true);
-    if(params.get('pw') || params.get('deleted')) history.replaceState(null, '', location.pathname);
+    if(params.get('pw') || params.get('deleted') || params.get('expired') || params.get('reset')) history.replaceState(null, '', location.pathname);
     // لو مسجل دخول بالفعل (أو راجع من لينك تأكيد الإيميل)
-    sb.auth.getSession().then(({ data: { session } }) => {
-      if(session) route(session).catch(() => UI.hideSplash());
-      else UI.hideSplash();
+    sb.auth.getSession().then(async ({ data: { session } }) => {
+      if(!session || params.get('reset')) return UI.hideSplash();
+      if(!(await Auth.isValid())){ Auth.hardClear(); UI.hideSplash(); return; }
+      route(session).catch(e => {
+        UI.hideSplash();
+        if(e && e.message === 'LOOP') show('حصلت مشكلة في الجلسة واتمسحت. ادخل بحسابك تاني.');
+      });
     });
   }
 })();

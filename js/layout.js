@@ -34,13 +34,13 @@ const App = {
   esc: s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
   points(p = App.profile){ return Math.floor(((p && p.study_minutes) || 0) / 60) * 10; },
   shownName(p = App.profile){ return (p && p.display_name) || 'مستخدم'; },
-  /* اسم المستخدم (Name): فريد، 4 لـ 8 خانات، حروف وأرقام و _ فقط */
+  /* اسم المستخدم (Name): فريد، 4 لـ 16 خانة، حروف وأرقام و _ فقط */
   checkUsername(v){
     if(/\s/.test(v)) return 'اسم المستخدم مينفعش فيه مسافات.';
     if(/[^\p{L}\p{N}_]/u.test(v)) return 'اسم المستخدم مينفعش فيه رموز — بس حروف وأرقام وعلامة _ .';
     const n = Array.from(v).length;
     if(n < 4) return 'اسم المستخدم لازم يكون 4 خانات على الأقل.';
-    if(n > 8) return 'اسم المستخدم لازم يكون 8 خانات على الأكتر.';
+    if(n > 16) return 'اسم المستخدم لازم يكون 16 خانة على الأكتر.';
     return '';
   },
   /* الاسم الظاهر (Display name): لحد 8 خانات، ممكن يتكرر، من غير رموز زي @ و . */
@@ -54,7 +54,7 @@ const App = {
     const m = (e && e.message) || String(e); let x;
     if((x = m.match(/DISPLAY_COOLDOWN:(\d+)/))) return `استنى ${x[1]} ثانية وجرب تاني.`;
     if(/BAD_DISPLAY_NAME/.test(m)) return 'الاسم الظاهر مش مطابق للشروط (لحد 8 خانات من غير رموز زي @ و .).';
-    if(/BAD_USERNAME/.test(m)) return 'اسم المستخدم لازم 4 لـ 8 خانات: حروف وأرقام و _ فقط.';
+    if(/BAD_USERNAME/.test(m)) return 'اسم المستخدم لازم 4 لـ 16 خانة: حروف وأرقام و _ فقط.';
     if(/USERNAME_TAKEN/.test(m)) return 'اسم المستخدم ده مستخدم قبل كده، اختار غيره.';
     if((x = m.match(/NAME_LOCKED:(\d+)/))) return 'اسم المستخدم متقفل لحد ما يعدي 7 أيام من آخر تغيير.';
     if(/could not find the function/i.test(m)) return 'لازم تشغّل ملف الـ SQL الجديد في Supabase الأول.';
@@ -65,14 +65,14 @@ const App = {
     const isUser = kind === 'user';
     const cur = (isUser ? App.profile.full_name : App.profile.display_name) || '';
     await UI.form({
-      title: isUser ? 'لازم تختار اسم مستخدم' : 'لازم تغيّر الاسم الظاهر', icon: '✏️', okText: 'حفظ', maxLength: 12,
+      title: isUser ? 'لازم تختار اسم مستخدم' : 'لازم تغيّر الاسم الظاهر', icon: '✏️', okText: 'حفظ', maxLength: isUser ? 20 : 12,
       message: isUser
         ? 'اسم المستخدم هو اللي بيميزك على المنصة، ولازم يكون فريد (مفيش حد تاني يستخدمه).'
         : 'الاسم الظاهر الحالي مش مطابق للشروط الجديدة، ولازم تغيّره عشان تكمل.',
       rules: isUser
-        ? ['حروف وأرقام وعلامة _ بس (من غير مسافات أو رموز)', 'من 4 لـ 8 خانات', 'لازم يكون اسم محدش استخدمه قبلك']
-        : ['لحد 8 خانات (حروف وأرقام ومسافة و _ و -)', 'من غير رموز زي @ و . أو أي رموز غريبة', 'ممكن يتكرر مع مستخدمين تانيين'],
-      initial: Array.from(cur.replace(isUser ? /[^\p{L}\p{N}_]/gu : /[^\p{L}\p{N} _-]/gu, '')).slice(0, 8).join(''),
+        ? ['حروف وأرقام وعلامة _ بس (من غير مسافات أو رموز)', 'من 4 لـ 16 خانة', 'لازم يكون اسم محدش استخدمه قبلك']
+        : ['من خانة واحدة لحد 8 خانات (حروف وأرقام ومسافة و _ و -)', 'من غير رموز زي @ و . أو أي رموز غريبة', 'ممكن يتكرر مع مستخدمين تانيين'],
+      initial: Array.from(cur.replace(isUser ? /[^\p{L}\p{N}_]/gu : /[^\p{L}\p{N} _-]/gu, '')).slice(0, isUser ? 16 : 8).join(''),
       validate: isUser ? App.checkUsername : App.checkDisplayName,
       submit: async v => {
         try{
@@ -97,9 +97,9 @@ const App = {
     return 'حصل خطأ: ' + c;
   },
   /* خروج محلي إجباري (بعد تغيير الباسورد من أي جهاز) */
-  async forceLogout(){
-    try{ await sb.auth.signOut({ scope: 'local' }); }catch(e){}
-    location.replace('index.html?pw=changed');
+  async forceLogout(reason = 'pw'){
+    Auth.hardClear();
+    location.replace(reason === 'pw' ? 'index.html?pw=changed' : 'index.html?expired=1');
     await new Promise(() => {});
   },
   async onPasswordChanged(){
@@ -132,7 +132,7 @@ const App = {
       },
     });
     if(!done) return;
-    try{ await sb.auth.signOut({ scope: 'local' }); }catch(e){}
+    Auth.hardClear();
     location.replace('index.html?deleted=1');
     await new Promise(() => {});
   },
@@ -233,6 +233,7 @@ const App = {
     await UI.busy('جاري تسجيل الخروج…', async () => {
       try{ await Store.flush(); }catch(e){}
       await sb.auth.signOut();
+      Auth.hardClear();
     });
     location.replace('index.html');
   },
@@ -242,6 +243,8 @@ const App = {
       const { data: { session } } = await sb.auth.getSession();
       if(!session){ location.replace('index.html'); await new Promise(() => {}); }
       App.user = session.user;
+      // الجلسة لازم تكون لسه صالحة على السيرفر (لو الباسورد اتغير من جهاز تاني بتتلغي)
+      if(!(await Auth.isValid())) await App.forceLogout('expired');
       await Promise.all([Store.load(App.user.id), App.loadProfile()]);
       // جلسة أقدم من آخر تغيير باسورد = لازم تدخل بالباسورد الجديد
       App._pwAt = App.profile.password_changed_at || null;
@@ -261,6 +264,10 @@ const App = {
           App.refreshNav();
           document.dispatchEvent(new CustomEvent('profile-changed'));
         }).subscribe();
+
+      const recheck = async () => { if(!(await Auth.isValid())) App.forceLogout('expired'); };
+      setInterval(recheck, 60000);
+      document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') recheck(); });
 
       sb.auth.onAuthStateChange(ev => { if(ev === 'SIGNED_OUT') location.replace('index.html'); });
     }catch(err){

@@ -30,6 +30,32 @@ const UI = (() => {
     });
   }
 
+  /* زرار العين: بيظهر الباسورد ويخفيه */
+  const EYE = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  const EYE_OFF = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-7 0-11-7-11-7a19.8 19.8 0 0 1 5.06-5.94"/><path d="M9.9 4.24A10.9 10.9 0 0 1 12 5c7 0 11 7 11 7a19.7 19.7 0 0 1-3.17 4.19"/><path d="M1 1l22 22"/><path d="M14.12 14.12A3 3 0 1 1 9.88 9.88"/></svg>';
+  function addEye(input){
+    if(!input || input.dataset.eye) return;
+    input.dataset.eye = '1';
+    const wrap = document.createElement('span');
+    wrap.className = 'pw-wrap';
+    input.parentNode.insertBefore(wrap, input);
+    wrap.appendChild(input);
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'pw-eye'; b.innerHTML = EYE;
+    b.setAttribute('aria-label', 'إظهار الباسورد'); b.title = 'إظهار الباسورد';
+    b.addEventListener('click', () => {
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      b.innerHTML = show ? EYE_OFF : EYE;
+      const label = show ? 'إخفاء الباسورد' : 'إظهار الباسورد';
+      b.setAttribute('aria-label', label); b.title = label;
+      input.focus();
+    });
+    wrap.appendChild(b);
+  }
+  const eyeAll = () => document.querySelectorAll('input[type="password"]').forEach(addEye);
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', eyeAll); else eyeAll();
+
   let busyEl = null, busyN = 0;
 
   // لو التحميل اتأخر، نطمّن المستخدم
@@ -39,6 +65,7 @@ const UI = (() => {
   }, 12000);
 
   return {
+    eye: addEye,
     confirm({ title = 'تأكيد', message = '', okText = 'تمام', cancelText = 'إلغاء', danger = false, icon = '❓' } = {}){
       return dialog({ icon, title, message, dismissValue: false, buttons: [
         { text: cancelText, cls: 'ghost-btn', value: false },
@@ -89,6 +116,7 @@ const UI = (() => {
           `<div class="ui-err"></div><div class="ui-actions"><button type="button" class="ghost-btn" data-cancel>${esc(cancelText)}</button>` +
           `<button type="button" class="${danger ? 'danger-btn' : 'primary-btn'}" data-ok>${esc(okText)}</button></div>`);
         const inputs = [...ov.querySelectorAll('input[data-f]')];
+        inputs.forEach(i => { if(i.type === 'password') addEye(i); });
         const err = ov.querySelector('.ui-err'), ok = ov.querySelector('[data-ok]'), cancel = ov.querySelector('[data-cancel]');
         const onKey = e => { if(e.key === 'Escape' && !ok.disabled){ e.stopPropagation(); close(null); } };
         function close(v){ document.removeEventListener('keydown', onKey, true); ov.remove(); res(v); }

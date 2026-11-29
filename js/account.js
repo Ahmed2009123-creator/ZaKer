@@ -12,7 +12,7 @@
     if((x = m.match(/NAME_LOCKED:(\d+)/))) return `اسم المستخدم متقفل، تقدر تغيّره بعد ${fmtLeft(+x[1])}`;
     if((x = m.match(/DISPLAY_COOLDOWN:(\d+)/))) return `استنى ${x[1]} ثانية قبل ما تغيّر الاسم الظاهر تاني`;
     if(/BAD_DISPLAY_NAME/.test(m)) return 'الاسم الظاهر لحد 8 خانات من غير رموز زي @ و .';
-    if(/BAD_USERNAME/.test(m)) return 'اسم المستخدم لازم 4 لـ 8 خانات: حروف وأرقام و _ فقط';
+    if(/BAD_USERNAME/.test(m)) return 'اسم المستخدم لازم 4 لـ 16 خانة: حروف وأرقام و _ فقط';
     if(/USERNAME_TAKEN/.test(m)) return 'اسم المستخدم ده مستخدم قبل كده، اختار غيره';
     if(/could not find the function/i.test(m)) return 'لازم تشغّل ملف الـ SQL الجديد في Supabase الأول';
     return m;
@@ -31,7 +31,7 @@
     hint.className = 'fhint' + (left > 0 ? ' lock' : '');
     hint.textContent = left > 0
       ? `اسم المستخدم متقفل، تقدر تغيّره بعد ${fmtLeft(left)}.`
-      : 'فريد (محدش يقدر ياخده): 4 لـ 8 خانات، حروف وأرقام و _ فقط. بيتغير مرة كل 7 أيام.';
+      : 'فريد (محدش يقدر ياخده): 4 لـ 16 خانة، حروف وأرقام و _ فقط. بيتغير مرة كل 7 أيام.';
   }
   function paintLive(){
     const p = App.profile;

@@ -67,6 +67,8 @@ const Store = (() => {
   };
 })();
 
+const RealLS = window.localStorage; // التخزين الحقيقي للمتصفح (قبل التحويل)
+
 /* تحويل localStorage للمفاتيح اللي بتبدأ بـ almansa_ لـ Store — كده study.js و stats.js يشتغلوا من غير ما نعدل فيهم */
 (() => {
   const real = window.localStorage;
@@ -84,3 +86,26 @@ const Store = (() => {
 if('serviceWorker' in navigator){
   addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
+
+/* أدوات الجلسة: مسح بالقوة + فحص إن الجلسة لسه صالحة على السيرفر */
+const Auth = {
+  /* بنمسح جلسة Supabase من المتصفح بإيدينا، لأن signOut ساعات بيفشل لو الجلسة اتلغت من السيرفر (وده كان بيعمل لفّة لا نهائية) */
+  hardClear(){
+    try{
+      for(let i = RealLS.length - 1; i >= 0; i--){
+        const k = RealLS.key(i);
+        if(k && /^sb-.*-auth-token/.test(k)) RealLS.removeItem(k);
+      }
+    }catch(e){}
+    try{ sb.auth.signOut({ scope: 'local' }).catch(() => {}); }catch(e){}
+  },
+  async isValid(){
+    try{
+      const { error } = await sb.auth.getUser();
+      if(!error) return true;
+      const st = error.status;
+      if(st === 401 || st === 403 || st === 404 || error.name === 'AuthSessionMissingError') return false;
+      return true; // مشكلة نت مؤقتة: منعتبرش الجلسة باظت
+    }catch(e){ return true; }
+  },
+};
