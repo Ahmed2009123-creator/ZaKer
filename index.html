@@ -118,11 +118,47 @@
     }catch(err){ show(tr(err.message || String(err))); }
   });
 
-  // لو مسجل دخول بالفعل (أو راجع من لينك تأكيد الإيميل)
-  sb.auth.getSession().then(({ data: { session } }) => {
-    if(session) route(session).catch(() => UI.hideSplash());
-    else UI.hideSplash();
-  });
+  const params = new URLSearchParams(location.search);
+
+  /* راجع من لينك تأكيد تغيير الباسورد في الإيميل */
+  async function confirmPasswordChange(){
+    const { data: { session } } = await sb.auth.getSession();
+    let text = '', ok = false;
+    if(!session){
+      text = 'اللينك مش شغال أو انتهى. اطلب تغيير الباسورد تاني من صفحة حسابك.';
+    } else {
+      const { data, error } = await sb.rpc('confirm_password_change');
+      if(error) text = 'حصل خطأ في التأكيد: ' + error.message;
+      else if(data === 'OK') ok = true;
+      else if(data === 'EXPIRED') text = 'الطلب انتهى (مرت 30 دقيقة). اطلب تغيير الباسورد تاني.';
+      else if(data === 'NO_REQUEST') text = 'مفيش طلب تغيير باسورد شغال (يمكن اتأكد قبل كده أو انتهى).';
+      else text = 'مقدرناش نأكد التغيير (' + data + ').';
+    }
+    try{ await sb.auth.signOut({ scope: 'local' }); }catch(e){}
+    history.replaceState(null, '', location.pathname);
+    UI.hideSplash();
+    if(ok){
+      show('✅ تم تغيير الباسورد. اتسجل خروجك من كل الأجهزة — ادخل بالباسورد الجديد.', true);
+      UI.alert({ title: 'تم تغيير الباسورد', icon: '✅', okText: 'تمام',
+        message: 'الباسورد اتغير واتسجل خروجك من كل الأجهزة.\nادخل دلوقتي بالباسورد الجديد.' });
+    } else {
+      show(text);
+      UI.alert({ title: 'مقدرناش نأكد التغيير', icon: '⚠️', message: text });
+    }
+  }
+
+  if(params.get('pwconfirm')){
+    confirmPasswordChange();
+  } else {
+    if(params.get('pw') === 'changed') show('الباسورد اتغير — ادخل بالباسورد الجديد.', true);
+    if(params.get('deleted')) show('اتحذف حسابك نهائيًا. تقدر تعمل حساب جديد بنفس الإيميل.', true);
+    if(params.get('pw') || params.get('deleted')) history.replaceState(null, '', location.pathname);
+    // لو مسجل دخول بالفعل (أو راجع من لينك تأكيد الإيميل)
+    sb.auth.getSession().then(({ data: { session } }) => {
+      if(session) route(session).catch(() => UI.hideSplash());
+      else UI.hideSplash();
+    });
+  }
 })();
 </script>
 </body>

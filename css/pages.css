@@ -286,3 +286,11 @@ html.is-phone .flow-points{ display:none; }
   font-family:inherit; font-size:1.05rem; text-align:center; outline:none; }
 .ui-input:focus{ border-color:var(--gold); box-shadow:0 0 0 3px color-mix(in srgb,var(--gold) 22%,transparent); }
 .ui-err{ color:var(--danger-text); min-height:1.4em; font-size:.84rem; margin:8px 0 12px; line-height:1.6; }
+
+/* ----- لوحة الحقول المتعددة + زرار حذف الحساب ----- */
+.ui-fields{ display:flex; flex-direction:column; gap:12px; text-align:right; margin-bottom:6px; }
+.ui-field{ display:flex; flex-direction:column; gap:6px; font-size:.84rem; color:var(--muted); }
+.ui-field input{ background:var(--soft-dark); border:1px solid var(--border-gold); border-radius:10px; padding:11px 14px; color:var(--ivory);
+  font-family:inherit; font-size:1rem; outline:none; width:100%; direction:ltr; text-align:left; }
+.ui-field input:focus{ border-color:var(--gold); box-shadow:0 0 0 3px color-mix(in srgb,var(--gold) 22%,transparent); }
+.nav-danger{ color:var(--danger-text); }

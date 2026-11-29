@@ -48,6 +48,39 @@ const UI = (() => {
     alert({ title = 'تنبيه', message = '', okText = 'تمام', icon = '⚠️' } = {}){
       return dialog({ icon, title, message, dismissValue: true, buttons: [{ text: okText, cls: 'primary-btn', value: true }] });
     },
+    /* لوحة بحقول متعددة (باسورد قديم/جديد مثلاً) مع إلغاء وتحقق */
+    fields({ title, icon = '', message = '', fields = [], okText = 'تأكيد', cancelText = 'إلغاء', danger = false, validate, submit }){
+      return new Promise(res => {
+        const ov = open(
+          (icon ? `<div class="ui-icon">${icon}</div>` : '') +
+          `<h3 class="ui-title">${esc(title)}</h3><p class="ui-msg">${esc(message)}</p>` +
+          `<div class="ui-fields">${fields.map(f =>
+            `<label class="ui-field">${esc(f.label)}<input data-f="${esc(f.id)}" type="${esc(f.type || 'text')}" autocomplete="${esc(f.autocomplete || 'off')}"${f.maxLength ? ` maxlength="${f.maxLength}"` : ''}></label>`).join('')}</div>` +
+          `<div class="ui-err"></div><div class="ui-actions"><button type="button" class="ghost-btn" data-cancel>${esc(cancelText)}</button>` +
+          `<button type="button" class="${danger ? 'danger-btn' : 'primary-btn'}" data-ok>${esc(okText)}</button></div>`);
+        const inputs = [...ov.querySelectorAll('input[data-f]')];
+        const err = ov.querySelector('.ui-err'), ok = ov.querySelector('[data-ok]'), cancel = ov.querySelector('[data-cancel]');
+        const onKey = e => { if(e.key === 'Escape' && !ok.disabled){ e.stopPropagation(); close(null); } };
+        function close(v){ document.removeEventListener('keydown', onKey, true); ov.remove(); res(v); }
+        const run = async () => {
+          const vals = {};
+          inputs.forEach(i => { vals[i.dataset.f] = i.value; });
+          const e = validate ? validate(vals) : '';
+          if(e){ err.textContent = e; return; }
+          ok.disabled = cancel.disabled = true; err.textContent = '';
+          try{ if(submit) await submit(vals); close(vals); }
+          catch(x){ ok.disabled = cancel.disabled = false; err.textContent = (x && x.message) || String(x); }
+        };
+        ok.addEventListener('click', run);
+        cancel.addEventListener('click', () => close(null));
+        inputs.forEach((i, idx) => i.addEventListener('keydown', e => {
+          if(e.key === 'Enter'){ e.preventDefault(); if(idx === inputs.length - 1) run(); else inputs[idx + 1].focus(); }
+        }));
+        inputs.forEach(i => i.addEventListener('input', () => { err.textContent = ''; }));
+        document.addEventListener('keydown', onKey, true);
+        setTimeout(() => inputs[0] && inputs[0].focus(), 50);
+      });
+    },
     /* لوحة إدخال إجبارية (من غير إلغاء) مع قواعد وتحقق قبل القبول */
     form({ title, icon = '', message = '', rules = [], initial = '', placeholder = '', okText = 'حفظ', validate, submit, maxLength = 12 }){
       return new Promise(res => {

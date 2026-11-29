@@ -70,6 +70,56 @@ const App = {
       },
     });
   },
+  pwCode(c){
+    c = String(c || ''); let x;
+    if(c === 'WRONG_PASSWORD') return 'الباسورد الحالي غلط.';
+    if((x = c.match(/^LOCKED:(\d+)/))) return `محاولات غلط كتير. استنى ${Math.ceil(+x[1] / 60)} دقيقة وجرب تاني.`;
+    if(c === 'SAME_PASSWORD') return 'الباسورد الجديد لازم يختلف عن القديم.';
+    if(c === 'BAD_NEW') return 'الباسورد الجديد لازم يكون من 6 لـ 72 خانة.';
+    if((x = c.match(/^TOO_SOON:(\d+)/))) return `استنى ${x[1]} ثانية قبل ما تطلب تاني.`;
+    if(c === 'NOT_AUTH' || c === 'NO_PROFILE') return 'في مشكلة في الحساب، اعمل تسجيل خروج ودخول تاني.';
+    return 'حصل خطأ: ' + c;
+  },
+  /* خروج محلي إجباري (بعد تغيير الباسورد من أي جهاز) */
+  async forceLogout(){
+    try{ await sb.auth.signOut({ scope: 'local' }); }catch(e){}
+    location.replace('index.html?pw=changed');
+    await new Promise(() => {});
+  },
+  async onPasswordChanged(){
+    if(App._pwNotified) return;
+    App._pwNotified = true;
+    await UI.alert({ title: 'تم تغيير الباسورد', icon: '✅', okText: 'تمام',
+      message: 'الباسورد اتغير واتسجل خروجك من كل الأجهزة.\nادخل بالباسورد الجديد.' });
+    await App.forceLogout();
+  },
+  /* حذف الحساب نهائيًا: تأكيد + الباسورد الحالي */
+  async deleteAccount(){
+    const ok = await UI.confirm({ title: 'حذف الحساب نهائيًا؟', icon: '🗑️', danger: true, okText: 'كمّل',
+      message: 'بياناتك كلها هتتمسح (المواد والتاسكات والإحصائيات والنقاط والصورة) ومش هتقدر ترجعها.\nالإيميل هيبقى متاح تعمل بيه حساب جديد.' });
+    if(!ok) return;
+    const done = await UI.fields({
+      title: 'اكتب الباسورد للتأكيد', icon: '🔐', danger: true, okText: 'احذف حسابي',
+      message: 'ده آخر خطوة. الحذف نهائي.',
+      fields: [{ id: 'pw', label: 'الباسورد الحالي', type: 'password', autocomplete: 'current-password' }],
+      validate: v => v.pw ? '' : 'اكتب الباسورد الحالي',
+      submit: async v => {
+        try{
+          const chk = await sb.rpc('check_my_password', { p_password: v.pw });
+          if(chk.error) throw chk.error;
+          if(chk.data !== 'OK') throw new Error(App.pwCode(chk.data));
+          await sb.storage.from('avatars').remove([`${App.user.id}/avatar.jpg`]).catch(() => {});
+          const { data, error } = await sb.rpc('delete_my_account', { p_password: v.pw });
+          if(error) throw error;
+          if(data !== 'OK') throw new Error(App.pwCode(data));
+        }catch(e){ throw new Error(e.message && !/^حصل خطأ|الباسورد|محاولات/.test(e.message) ? App.errText(e) : e.message); }
+      },
+    });
+    if(!done) return;
+    try{ await sb.auth.signOut({ scope: 'local' }); }catch(e){}
+    location.replace('index.html?deleted=1');
+    await new Promise(() => {});
+  },
   /* كمبيوتر ولا لأ (تليفون / تابلت / أي جهاز لمس) */
   isDesktop(){
     const ua = navigator.userAgent || '';
@@ -133,6 +183,7 @@ const App = {
       NAV_ITEMS.map(([id, href, ic, label]) =>
         `<a class="nav-link${id === page ? ' active' : ''}" href="${href}"><span>${ic}</span><b>${label}</b></a>`).join('') +
       `<div class="nav-spacer"></div>` +
+      `<button class="nav-link nav-danger" id="deleteAcctBtn" type="button"><span>🗑️</span><b>حذف الحساب</b></button>` +
       `<button class="nav-link nav-logout" id="logoutBtn"><span>🚪</span><b>تسجيل الخروج</b></button>`;
     /* التليفون: هيدر فوق (لوجو + اسم + زرار 3 شرطات) والسايد بار بيفتح من الزرار */
     const head = document.createElement('header');
@@ -152,6 +203,7 @@ const App = {
     addEventListener('keydown', e => { if(e.key === 'Escape') setOpen(false); });
     matchMedia('(min-width:901px)').addEventListener('change', e => { if(e.matches) setOpen(false); });
     document.getElementById('logoutBtn').addEventListener('click', App.logout);
+    document.getElementById('deleteAcctBtn').addEventListener('click', App.deleteAccount);
     App.refreshNav();
   },
 
@@ -175,6 +227,9 @@ const App = {
       if(!session){ location.replace('index.html'); await new Promise(() => {}); }
       App.user = session.user;
       await Promise.all([Store.load(App.user.id), App.loadProfile()]);
+      // جلسة أقدم من آخر تغيير باسورد = لازم تدخل بالباسورد الجديد
+      App._pwAt = App.profile.password_changed_at || null;
+      if(App._pwAt && new Date(App._pwAt) > new Date(session.user.last_sign_in_at || 0)) await App.forceLogout();
       App.applyTheme(App.profile.theme);
       App.injectNav(page);
       if(!App.profile.track) await App.pickTrack();
@@ -183,6 +238,7 @@ const App = {
       sb.channel('profile-' + App.user.id).on('postgres_changes',
         { event: 'UPDATE', schema: 'public', table: 'profiles', filter: 'id=eq.' + App.user.id },
         p => {
+          if((p.new.password_changed_at || null) !== App._pwAt){ App.onPasswordChanged(); return; }
           App.profile = p.new;
           App.applyTheme(p.new.theme);
           App.refreshNav();

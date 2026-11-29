@@ -17,8 +17,39 @@
   document.addEventListener('profile-changed', () => { if(App.profile.track !== curTrack) applyTrack(); });
 
   // عنوان النافذة الصغيرة
+  // النافذة الصغيرة بتاخد تصميم المنصة الحالي (أساسي / حديث / فيكتوري) وبتتغير معاه
+  const MINI_VARS = ['bg','bg-2','bg-3','bronze','gold','gold-bright','ivory','panel','panel-strong','panel-raised',
+    'border-gold','border-gold-strong','muted','dim','ink','wine','wine-bright','soft-dark','danger-text','important-bg',
+    'page-bg','font-body','font-display','font-mono'];
+  const MINI_OVERRIDES = `
+body{ background-image:var(--page-bg); font-family:var(--font-body); }
+.m-clock{ font-family:var(--font-display); background:var(--panel); }
+.m-label{ font-family:var(--font-mono); }
+.m-ctx-title,.m-task-text,.m-go{ font-family:var(--font-body); }
+.m-root.low .m-clock{ color:var(--danger-text); border-color:var(--danger-text); background:var(--important-bg); }
+.m-task.important{ background:var(--important-bg); }
+.m-flag{ color:var(--danger-text); border-color:var(--danger-text); }
+.m-bar{ background:var(--soft-dark); }
+::-webkit-scrollbar-thumb{ background:var(--border-gold-strong); }`;
+  function applyMiniTheme(win){
+    if(!win || win.closed) return;
+    const cs = getComputedStyle(document.documentElement);
+    const vars = MINI_VARS.map(n => `--${n}:${cs.getPropertyValue('--' + n).trim()};`).join('');
+    let st = win.document.getElementById('themeVars');
+    if(!st){ st = win.document.createElement('style'); st.id = 'themeVars'; win.document.head.appendChild(st); }
+    st.textContent = `@import url('https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&display=swap');\n` +
+      `:root{${vars}color-scheme:${cs.getPropertyValue('color-scheme').trim() || 'dark'};}` + MINI_OVERRIDES;
+  }
   const origSetupMini = setupMiniDoc;
-  setupMiniDoc = function(win){ origSetupMini(win); win.document.title = 'ZaKer — الوقت المتبقي'; };
+  setupMiniDoc = function(win){
+    origSetupMini(win);
+    win.document.title = 'ZaKer — الوقت المتبقي';
+    applyMiniTheme(win);
+  };
+  document.addEventListener('profile-changed', () => { applyMiniTheme(miniPipWindow); applyMiniTheme(miniPopup); });
+
+  // اسم المرحلة الرابعة
+  STAGES[3].name = 'حل الواجب';
 
   // إحصائيات المادة بتتسجل فورًا أول ما تخلص (مش لازم تستنى آخر اليوم)
   const origMarkCompleted = markInstanceCompleted;
@@ -43,15 +74,15 @@
     }));
   }
 
-  // أثناء علاج تعفن الدماغ: كل الأزرار متعطلة ماعدا "مش قادر أكمل"، وبتفتح أول ما وقت العلاج يخلص
+  // أول اليوم (علاج تعفن الدماغ + الأذكار): كل الأزرار متعطلة ماعدا "مش قادر أكمل"، وبتفتح أول ما تدخل على أول مادة
   function applyBrainrotLock(){
     if(!flow) return;
-    const locked = flow.phase === 'brainrot' && !(flow.brainrotEndTime != null && Date.now() >= flow.brainrotEndTime);
+    const locked = flow.phase === 'brainrot' || flow.phase === 'adhkar';
     sequenceBtn.disabled = locked;
     lostBoxBtn.disabled = locked;
     miniNew.disabled = locked;
     if(locked){ salahBtn.disabled = true; halfBreakBtn.disabled = true; rerouteBtn.disabled = true; }
-    // لما القفل يخلص، الدالة الأصلية بترجّع الصلاة والنص ساعة وتغيير المسار لحالتهم الطبيعية في التيك الجاي
+    // لما القفل يخلص (أول ما الأذكار تخلص)، الدالة الأصلية بترجّع الصلاة والنص ساعة وتغيير المسار لحالتهم الطبيعية في التيك الجاي
   }
   const origUtilityVisibility = updateUtilityButtonsVisibility;
   updateUtilityButtonsVisibility = function(){ origUtilityVisibility(); applyBrainrotLock(); };

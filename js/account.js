@@ -139,6 +139,40 @@
     }catch(e){ msg(mapErr(e)); }
   });
 
+  /* ---------- تغيير الباسورد (بتأكيد من الإيميل) ---------- */
+  $('changePwBtn').addEventListener('click', async () => {
+    const email = App.user.email;
+    const vals = await UI.fields({
+      title: 'تغيير الباسورد', icon: '🔐', okText: 'تأكيد',
+      message: 'اكتب الباسورد الحالي، وبعدين الباسورد الجديد مرتين. هنبعتلك رسالة على الإيميل تأكد منها التغيير.',
+      fields: [
+        { id: 'old', label: 'الباسورد الحالي', type: 'password', autocomplete: 'current-password' },
+        { id: 'n1',  label: 'الباسورد الجديد', type: 'password', autocomplete: 'new-password' },
+        { id: 'n2',  label: 'أكّد الباسورد الجديد', type: 'password', autocomplete: 'new-password' },
+      ],
+      validate: v => {
+        if(!v.old || !v.n1 || !v.n2) return 'املا كل الخانات';
+        if(v.n1.length < 6 || v.n1.length > 72) return 'الباسورد الجديد لازم يكون من 6 لـ 72 خانة';
+        if(v.n1 !== v.n2) return 'الباسوردين الجداد مش متطابقين';
+        if(v.n1 === v.old) return 'الباسورد الجديد لازم يختلف عن القديم';
+        return '';
+      },
+      submit: async v => {
+        let r = await sb.rpc('request_password_change', { p_old: v.old, p_new: v.n1 });
+        if(r.error) throw new Error(App.errText(r.error));
+        if(r.data !== 'OK') throw new Error(App.pwCode(r.data));
+        // رسالة "Reset password" العادية من Supabase، واللينك اللي فيها بيرجّعك للمنصة لتأكيد التغيير
+        const { error } = await sb.auth.resetPasswordForEmail(email, {
+          redirectTo: new URL('index.html?pwconfirm=1', location.href).href,
+        });
+        if(error) throw new Error(/rate|seconds|only request/i.test(error.message)
+          ? 'بعتنا رسايل كتير، استنى شوية وجرب تاني.' : 'معرفتش أبعت رسالة التأكيد: ' + error.message);
+      },
+    });
+    if(vals) UI.alert({ title: 'راجع إيميلك', icon: '📧', okText: 'تمام',
+      message: `بعتنا رسالة "Reset password" على ${email}.\nدوس على اللينك اللي جواها خلال 30 دقيقة عشان الباسورد يتغير (بص في Spam لو مجتش).\nلحد ما تأكد، الباسورد القديم هو اللي شغال.` });
+  });
+
   /* ---------- قص ورفع الصورة ---------- */
   const modal = $('cropModal'), cv = $('cropCanvas'), ctx = cv.getContext('2d'), zoom = $('cropZoom');
   const V = 280;
