@@ -9,10 +9,11 @@
   };
   function mapErr(e){
     const m = (e && e.message) || String(e); let x;
-    if((x = m.match(/NAME_LOCKED:(\d+)/))) return `الاسم متقفل، تقدر تغيّره بعد ${fmtLeft(+x[1])}`;
+    if((x = m.match(/NAME_LOCKED:(\d+)/))) return `اسم المستخدم متقفل، تقدر تغيّره بعد ${fmtLeft(+x[1])}`;
     if((x = m.match(/DISPLAY_COOLDOWN:(\d+)/))) return `استنى ${x[1]} ثانية قبل ما تغيّر الاسم الظاهر تاني`;
-    if(/BAD_DISPLAY_NAME/.test(m)) return 'الاسم الظاهر لازم يكون 4 لـ 8 خانات: حروف وأرقام و _ فقط';
-    if(/BAD_NAME/.test(m)) return 'الاسم الأساسي لحد 60 حرف ومينفعش يبقى فاضي';
+    if(/BAD_DISPLAY_NAME/.test(m)) return 'الاسم الظاهر لحد 8 خانات من غير رموز زي @ و .';
+    if(/BAD_USERNAME/.test(m)) return 'اسم المستخدم لازم 4 لـ 8 خانات: حروف وأرقام و _ فقط';
+    if(/USERNAME_TAKEN/.test(m)) return 'اسم المستخدم ده مستخدم قبل كده، اختار غيره';
     if(/could not find the function/i.test(m)) return 'لازم تشغّل ملف الـ SQL الجديد في Supabase الأول';
     return m;
   }
@@ -29,8 +30,8 @@
     $('fullName').disabled = left > 0;
     hint.className = 'fhint' + (left > 0 ? ' lock' : '');
     hint.textContent = left > 0
-      ? `الاسم متقفل، تقدر تغيّره بعد ${fmtLeft(left)}.`
-      : 'الاسم بيتغير مرة واحدة كل 7 أيام.';
+      ? `اسم المستخدم متقفل، تقدر تغيّره بعد ${fmtLeft(left)}.`
+      : 'فريد (محدش يقدر ياخده): 4 لـ 8 خانات، حروف وأرقام و _ فقط. بيتغير مرة كل 7 أيام.';
   }
   function paintLive(){
     const p = App.profile;
@@ -108,17 +109,18 @@
   $('saveBtn').addEventListener('click', async () => {
     msg('');
     const display = $('displayName').value.trim(), full = $('fullName').value.trim(), p = App.profile;
-    if(!display || !full) return msg('الاسم والاسم الظاهر مطلوبين');
     const dnErr = App.checkDisplayName(display);
     if(dnErr) return msg(dnErr);
+    const unErr = App.checkUsername(full);
+    if(unErr) return msg(unErr);
     const pl = collectPlatforms();
     if(pl.error) return msg(pl.error);
 
     const nameChanged = full !== p.full_name, dispChanged = display !== p.display_name;
     if(nameChanged){
       const ok = await UI.confirm({
-        title: 'تغيير الاسم', icon: '✏️', okText: 'أيوه، غيّره',
-        message: `هتغيّر اسمك لـ "${full}".\nبعد كده مش هتقدر تغيّره تاني قبل 7 أيام.`,
+        title: 'تغيير اسم المستخدم', icon: '✏️', okText: 'أيوه، غيّره',
+        message: `هتغيّر اسم المستخدم لـ "${full}".\nبعد كده مش هتقدر تغيّره تاني قبل 7 أيام.`,
       });
       if(!ok) return;
     }
@@ -140,6 +142,14 @@
   });
 
   /* ---------- تغيير الباسورد (بتأكيد من الإيميل) ---------- */
+  // رسالة "Reset password" العادية من Supabase، واللينك اللي فيها بيرجّعك للمنصة لتأكيد التغيير
+  const sendResetMail = async () => {
+    const { error } = await sb.auth.resetPasswordForEmail(App.user.email, {
+      redirectTo: new URL('index.html?pwconfirm=1', location.href).href,
+    });
+    if(error) throw new Error(/rate|seconds|only request/i.test(error.message)
+      ? 'بعتنا رسايل كتير، استنى شوية وجرب تاني.' : 'معرفتش أبعت رسالة التأكيد: ' + error.message);
+  };
   $('changePwBtn').addEventListener('click', async () => {
     const email = App.user.email;
     const vals = await UI.fields({
@@ -161,16 +171,13 @@
         let r = await sb.rpc('request_password_change', { p_old: v.old, p_new: v.n1 });
         if(r.error) throw new Error(App.errText(r.error));
         if(r.data !== 'OK') throw new Error(App.pwCode(r.data));
-        // رسالة "Reset password" العادية من Supabase، واللينك اللي فيها بيرجّعك للمنصة لتأكيد التغيير
-        const { error } = await sb.auth.resetPasswordForEmail(email, {
-          redirectTo: new URL('index.html?pwconfirm=1', location.href).href,
-        });
-        if(error) throw new Error(/rate|seconds|only request/i.test(error.message)
-          ? 'بعتنا رسايل كتير، استنى شوية وجرب تاني.' : 'معرفتش أبعت رسالة التأكيد: ' + error.message);
+        await sendResetMail();
       },
     });
-    if(vals) UI.alert({ title: 'راجع إيميلك', icon: '📧', okText: 'تمام',
-      message: `بعتنا رسالة "Reset password" على ${email}.\nدوس على اللينك اللي جواها خلال 30 دقيقة عشان الباسورد يتغير (بص في Spam لو مجتش).\nلحد ما تأكد، الباسورد القديم هو اللي شغال.` });
+    if(vals) UI.resend({
+      title: 'راجع إيميلك', icon: '📧', seconds: 60, onResend: sendResetMail,
+      message: `بعتنا رسالة "Reset password" على ${email}.\nدوس على اللينك اللي جواها خلال 30 دقيقة من أول إرسال عشان الباسورد يتغير (بص في Spam لو مجتش).\nلحد ما تأكد، الباسورد القديم هو اللي شغال.`,
+    });
   });
 
   /* ---------- قص ورفع الصورة ---------- */

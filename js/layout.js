@@ -34,35 +34,51 @@ const App = {
   esc: s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
   points(p = App.profile){ return Math.floor(((p && p.study_minutes) || 0) / 60) * 10; },
   shownName(p = App.profile){ return (p && p.display_name) || 'مستخدم'; },
-  /* الاسم الظاهر: حروف وأرقام و _ فقط، من 4 لـ 8 */
-  checkDisplayName(v){
-    if(/\s/.test(v)) return 'الاسم مينفعش فيه مسافات.';
-    if(/[^\p{L}\p{N}_]/u.test(v)) return 'الاسم مينفعش فيه رموز — بس حروف وأرقام وعلامة _ .';
+  /* اسم المستخدم (Name): فريد، 4 لـ 8 خانات، حروف وأرقام و _ فقط */
+  checkUsername(v){
+    if(/\s/.test(v)) return 'اسم المستخدم مينفعش فيه مسافات.';
+    if(/[^\p{L}\p{N}_]/u.test(v)) return 'اسم المستخدم مينفعش فيه رموز — بس حروف وأرقام وعلامة _ .';
     const n = Array.from(v).length;
-    if(n < 4) return 'الاسم لازم يكون 4 خانات على الأقل.';
-    if(n > 8) return 'الاسم لازم يكون 8 خانات على الأكتر.';
+    if(n < 4) return 'اسم المستخدم لازم يكون 4 خانات على الأقل.';
+    if(n > 8) return 'اسم المستخدم لازم يكون 8 خانات على الأكتر.';
+    return '';
+  },
+  /* الاسم الظاهر (Display name): لحد 8 خانات، ممكن يتكرر، من غير رموز زي @ و . */
+  checkDisplayName(v){
+    if(!v) return 'اكتب الاسم الظاهر.';
+    if(/[^\p{L}\p{N} _-]/u.test(v)) return 'الاسم الظاهر مينفعش فيه رموز زي @ و . — المسموح حروف وأرقام ومسافة و _ و - .';
+    if(Array.from(v).length > 8) return 'الاسم الظاهر لحد 8 خانات.';
     return '';
   },
   errText(e){
     const m = (e && e.message) || String(e); let x;
     if((x = m.match(/DISPLAY_COOLDOWN:(\d+)/))) return `استنى ${x[1]} ثانية وجرب تاني.`;
-    if(/BAD_DISPLAY_NAME/.test(m)) return 'الاسم مش مطابق للشروط.';
+    if(/BAD_DISPLAY_NAME/.test(m)) return 'الاسم الظاهر مش مطابق للشروط (لحد 8 خانات من غير رموز زي @ و .).';
+    if(/BAD_USERNAME/.test(m)) return 'اسم المستخدم لازم 4 لـ 8 خانات: حروف وأرقام و _ فقط.';
+    if(/USERNAME_TAKEN/.test(m)) return 'اسم المستخدم ده مستخدم قبل كده، اختار غيره.';
+    if((x = m.match(/NAME_LOCKED:(\d+)/))) return 'اسم المستخدم متقفل لحد ما يعدي 7 أيام من آخر تغيير.';
     if(/could not find the function/i.test(m)) return 'لازم تشغّل ملف الـ SQL الجديد في Supabase الأول.';
     return m;
   },
-  /* لو الاسم الظاهر مش مطابق للشروط: لوحة إجبارية لتغييره */
-  async fixDisplayName(){
-    const cur = App.profile.display_name || '';
+  /* لوحة إجبارية لتغيير اسم المستخدم أو الاسم الظاهر لو مش مطابقين للشروط */
+  async fixName(kind){
+    const isUser = kind === 'user';
+    const cur = (isUser ? App.profile.full_name : App.profile.display_name) || '';
     await UI.form({
-      title: 'لازم تغيّر الاسم الظاهر', icon: '✏️', okText: 'حفظ الاسم', maxLength: 12,
-      message: 'اسمك الحالي مش مطابق للشروط الجديدة، ولازم تغيّره عشان تكمل.',
-      rules: ['حروف وأرقام وعلامة _ بس (من غير مسافات أو رموز)',
-              'من 4 لـ 8 خانات، والحروف والأرقام و _ كلهم بيتحسبوا'],
-      initial: Array.from(cur.replace(/[^\p{L}\p{N}_]/gu, '')).slice(0, 8).join(''),
-      validate: App.checkDisplayName,
+      title: isUser ? 'لازم تختار اسم مستخدم' : 'لازم تغيّر الاسم الظاهر', icon: '✏️', okText: 'حفظ', maxLength: 12,
+      message: isUser
+        ? 'اسم المستخدم هو اللي بيميزك على المنصة، ولازم يكون فريد (مفيش حد تاني يستخدمه).'
+        : 'الاسم الظاهر الحالي مش مطابق للشروط الجديدة، ولازم تغيّره عشان تكمل.',
+      rules: isUser
+        ? ['حروف وأرقام وعلامة _ بس (من غير مسافات أو رموز)', 'من 4 لـ 8 خانات', 'لازم يكون اسم محدش استخدمه قبلك']
+        : ['لحد 8 خانات (حروف وأرقام ومسافة و _ و -)', 'من غير رموز زي @ و . أو أي رموز غريبة', 'ممكن يتكرر مع مستخدمين تانيين'],
+      initial: Array.from(cur.replace(isUser ? /[^\p{L}\p{N}_]/gu : /[^\p{L}\p{N} _-]/gu, '')).slice(0, 8).join(''),
+      validate: isUser ? App.checkUsername : App.checkDisplayName,
       submit: async v => {
         try{
-          const { data, error } = await sb.rpc('update_names', { p_full_name: App.profile.full_name, p_display_name: v });
+          const args = isUser ? { p_full_name: v, p_display_name: App.profile.display_name }
+                              : { p_full_name: App.profile.full_name, p_display_name: v };
+          const { data, error } = await sb.rpc('update_names', args);
           if(error) throw error;
           Object.assign(App.profile, data);
         }catch(e){ throw new Error(App.errText(e)); }
@@ -233,7 +249,8 @@ const App = {
       App.applyTheme(App.profile.theme);
       App.injectNav(page);
       if(!App.profile.track) await App.pickTrack();
-      if(App.checkDisplayName(App.profile.display_name || '')) await App.fixDisplayName();
+      if(App.checkUsername(App.profile.full_name || '')) await App.fixName('user');
+      if(App.checkDisplayName(App.profile.display_name || '')) await App.fixName('display');
 
       sb.channel('profile-' + App.user.id).on('postgres_changes',
         { event: 'UPDATE', schema: 'public', table: 'profiles', filter: 'id=eq.' + App.user.id },

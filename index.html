@@ -26,8 +26,8 @@
       <button type="button" id="tabSignup">حساب جديد</button>
     </div>
     <form class="auth-form" id="authForm" novalidate>
-      <label class="field signup-only hidden-view">الاسم الظاهر (Display name)<input id="displayName" maxlength="8"><span class="fhint">من 4 لـ 8 خانات: حروف وأرقام و _ فقط (من غير مسافات أو رموز)</span></label>
-      <label class="field signup-only hidden-view">الاسم<input id="fullName" autocomplete="name" maxlength="60"></label>
+      <label class="field signup-only hidden-view">الاسم الظاهر (Display name)<input id="displayName" maxlength="8"><span class="fhint">لحد 8 خانات، وممكن يتكرر مع مستخدمين تانيين. من غير رموز زي @ و .</span></label>
+      <label class="field signup-only hidden-view">اسم المستخدم (Name)<input id="fullName" autocomplete="username" maxlength="8" dir="ltr"><span class="fhint">فريد (محدش يقدر ياخده بعدك): 4 لـ 8 خانات، حروف وأرقام و _ فقط، من غير مسافات أو رموز.</span></label>
       <label class="field signup-only hidden-view">مرحلتك الدراسية
         <select id="track">
           <option value="">اختار...</option>
@@ -67,12 +67,18 @@
     'Email not confirmed': 'لازم تأكد الإيميل الأول من الرسالة اللي وصلتلك',
     'Password should be at least 6 characters.': 'الباسورد لازم 6 حروف على الأقل',
   };
-  function dnError(v){
-    if(/\s/.test(v)) return 'الاسم الظاهر مينفعش فيه مسافات';
-    if(/[^\p{L}\p{N}_]/u.test(v)) return 'الاسم الظاهر مينفعش فيه رموز — بس حروف وأرقام وعلامة _';
+  function unError(v){
+    if(/\s/.test(v)) return 'اسم المستخدم مينفعش فيه مسافات';
+    if(/[^\p{L}\p{N}_]/u.test(v)) return 'اسم المستخدم مينفعش فيه رموز — بس حروف وأرقام وعلامة _';
     const n = Array.from(v).length;
-    if(n < 4) return 'الاسم الظاهر لازم يكون 4 خانات على الأقل';
-    if(n > 8) return 'الاسم الظاهر لازم يكون 8 خانات على الأكتر';
+    if(n < 4) return 'اسم المستخدم لازم يكون 4 خانات على الأقل';
+    if(n > 8) return 'اسم المستخدم لازم يكون 8 خانات على الأكتر';
+    return '';
+  }
+  function dnError(v){
+    if(!v) return 'اكتب الاسم الظاهر';
+    if(/[^\p{L}\p{N} _-]/u.test(v)) return 'الاسم الظاهر مينفعش فيه رموز زي @ و . — المسموح حروف وأرقام ومسافة و _ و -';
+    if(Array.from(v).length > 8) return 'الاسم الظاهر لحد 8 خانات';
     return '';
   }
   const tr = m => AR[m] || (/rate limit/i.test(m) ? 'بعتنا رسايل كتير، استنى شوية وجرب تاني' : m);
@@ -100,12 +106,16 @@
         });
       } else {
         const displayName = $('displayName').value.trim(), fullName = $('fullName').value.trim(), track = $('track').value;
-        if(!displayName || !fullName) throw new Error('اكتب الاسم الظاهر واسمك');
         const dnErr = dnError(displayName);
         if(dnErr) throw new Error(dnErr);
+        const unErr = unError(fullName);
+        if(unErr) throw new Error(unErr);
         if(!track) throw new Error('اختار مرحلتك الدراسية');
         if(password.length < 6) throw new Error('الباسورد لازم 6 حروف على الأقل');
         await UI.busy('جاري إنشاء الحساب…', async () => {
+          const av = await sb.rpc('username_available', { p_name: fullName });
+          if(av.error) throw av.error;
+          if(!av.data) throw new Error('اسم المستخدم ده مستخدم قبل كده، اختار غيره');
           const { data, error } = await sb.auth.signUp({ email, password, options: {
             data: { full_name: fullName, display_name: displayName, track },
             emailRedirectTo: location.href.split('#')[0].split('?')[0],

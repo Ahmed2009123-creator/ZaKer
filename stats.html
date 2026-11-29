@@ -70,55 +70,6 @@
 <script src="js/core.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/layout.js"></script>
-<script>
-App.boot('stats').then(async () => {
-  // stats.js بيفضل زي ما هو؛ بنضيف بس كل مواد التصنيفات لقايمة المواد وقت التحميل
-  const resp = await fetch('js/stats.js');
-  if(!resp.ok){
-    UI.hideSplash();
-    await UI.alert({ title: 'ملف الإحصائيات مش موجود', icon: '⚠️',
-      message: 'ملف js/stats.js مش موجود في الريبو بتاعك (خطأ ' + resp.status + ').\nارفعه جوه فولدر js بنفس الاسم بالظبط: stats.js' });
-    return;
-  }
-  let src = await resp.text();
-  const extra = Object.entries(CATALOG).map(([id, c]) => id + ':' + JSON.stringify({ name: c.name, seal: c.seal })).join(',\n  ');
-  src = src.replace('const SUBJECT_INFO = {', 'const SUBJECT_INFO = {\n  ' + extra + ',');
-  // اليوم الشغال يظهر "جاري الآن" بدل "وقف بدري"
-  src = src.replace("rec.finishedAll ? ' · يوم كامل ✅' : ' · وقف بدري ⏳'",
-                    "rec.open ? ' · جاري الآن ⏱' : (rec.finishedAll ? ' · يوم كامل ✅' : ' · وقف بدري ⏳')");
-  const s = document.createElement('script');
-  s.textContent = src;
-  document.body.appendChild(s);
-
-  /* قسم "النهاردة" + تحديث لحظي لما مادة تخلص (من نفس الجهاز أو من جهاز تاني) */
-  const hadData = !statsBody.classList.contains('hidden-view');
-  function renderToday(){
-    const d = new Date().toISOString().slice(0, 10);
-    const rows = computeSubjectAgg(history.filter(r => r.date === d));
-    const sec = document.getElementById('todaySection');
-    sec.classList.toggle('hidden-view', rows.length === 0);
-    if(rows.length) buildSubjectCards(document.getElementById('todayCards'), rows);
-  }
-  function refreshStats(){
-    const fresh = loadHistory();
-    history.length = 0;
-    fresh.forEach(r => history.push(r));
-    if(!history.length) return;
-    emptyState.classList.add('hidden-view');
-    statsBody.classList.remove('hidden-view');
-    renderAlerts(); renderWeekSubjects(); renderWeekdayPattern(); renderRecentDays(); renderToday();
-    const wrap = document.getElementById('weekTabsWrap');
-    delete wrap.dataset.built;
-    if(!wrap.classList.contains('hidden-view')){ buildWeekTabs(); wrap.dataset.built = '1'; }
-    if(!hadData && !refreshStats.attached){
-      document.getElementById('allWeeksBtn').addEventListener('click', toggleAllWeeks);
-      refreshStats.attached = true;
-    }
-  }
-  Store.onRemote(key => { if(key === HISTORY_KEY) refreshStats(); });
-  if(hadData) renderToday();
-  UI.hideSplash();
-});
-</script>
+<script>App.boot('stats').then(() => App.loadScripts(['js/stats-page.js']));</script>
 </body>
 </html>

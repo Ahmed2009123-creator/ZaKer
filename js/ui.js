@@ -48,6 +48,36 @@ const UI = (() => {
     alert({ title = 'تنبيه', message = '', okText = 'تمام', icon = '⚠️' } = {}){
       return dialog({ icon, title, message, dismissValue: true, buttons: [{ text: okText, cls: 'primary-btn', value: true }] });
     },
+    /* لوحة فيها عدّاد تنازلي، وزرار "إرسال مرة أخرى" بيتفتح لما العدّاد يخلص */
+    resend({ title, icon = '', message = '', seconds = 60, resendText = 'إرسال مرة أخرى', closeText = 'تمام', onResend }){
+      return new Promise(res => {
+        const ov = open(
+          (icon ? `<div class="ui-icon">${icon}</div>` : '') +
+          `<h3 class="ui-title">${esc(title)}</h3><p class="ui-msg">${esc(message)}</p>` +
+          `<div class="ui-timer"><div class="ui-timer-num"></div><div class="ui-timer-note"></div></div><div class="ui-err"></div>` +
+          `<div class="ui-actions"><button type="button" class="ghost-btn" data-resend disabled>${esc(resendText)}</button>` +
+          `<button type="button" class="primary-btn" data-close>${esc(closeText)}</button></div>`);
+        const num = ov.querySelector('.ui-timer-num'), note = ov.querySelector('.ui-timer-note'), err = ov.querySelector('.ui-err');
+        const rb = ov.querySelector('[data-resend]'), cb = ov.querySelector('[data-close]');
+        let left = seconds, t = null;
+        const paint = () => {
+          num.textContent = String(Math.floor(left / 60)).padStart(2, '0') + ':' + String(left % 60).padStart(2, '0');
+          rb.disabled = left > 0;
+          note.textContent = left > 0 ? 'تقدر تبعت الرسالة تاني بعد ما الوقت يخلص' : 'لو الرسالة مجتش (بص في Spam)، ابعتها تاني';
+        };
+        const start = () => {
+          clearInterval(t); left = seconds; paint();
+          t = setInterval(() => { left--; paint(); if(left <= 0) clearInterval(t); }, 1000);
+        };
+        rb.addEventListener('click', async () => {
+          rb.disabled = true; err.textContent = '';
+          try{ await onResend(); UI.toast({ icon: '📧', message: 'اتبعتت الرسالة تاني' }); start(); }
+          catch(e){ err.textContent = (e && e.message) || String(e); left = 0; paint(); }
+        });
+        cb.addEventListener('click', () => { clearInterval(t); ov.remove(); res(); });
+        start();
+      });
+    },
     /* لوحة بحقول متعددة (باسورد قديم/جديد مثلاً) مع إلغاء وتحقق */
     fields({ title, icon = '', message = '', fields = [], okText = 'تأكيد', cancelText = 'إلغاء', danger = false, validate, submit }){
       return new Promise(res => {

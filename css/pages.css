@@ -294,3 +294,8 @@ html.is-phone .flow-points{ display:none; }
   font-family:inherit; font-size:1rem; outline:none; width:100%; direction:ltr; text-align:left; }
 .ui-field input:focus{ border-color:var(--gold); box-shadow:0 0 0 3px color-mix(in srgb,var(--gold) 22%,transparent); }
 .nav-danger{ color:var(--danger-text); }
+
+/* ----- عدّاد إعادة الإرسال ----- */
+.ui-timer{ margin:0 0 12px; }
+.ui-timer-num{ font-family:var(--font-display); font-size:2.6rem; line-height:1.2; color:var(--gold-bright); direction:ltr; }
+.ui-timer-note{ font-size:.82rem; color:var(--muted); }
