@@ -26,7 +26,7 @@
       <button type="button" id="tabSignup">حساب جديد</button>
     </div>
     <form class="auth-form" id="authForm" novalidate>
-      <label class="field signup-only hidden-view">الاسم الظاهر (Display name)<input id="displayName" maxlength="8"><span class="fhint">من خانة واحدة لحد 8 خانات، وممكن يتكرر مع مستخدمين تانيين. من غير رموز زي @ و .</span></label>
+      <label class="field signup-only hidden-view">الاسم الظاهر (Display name)<input id="displayName" maxlength="16"><span class="fhint">من خانة واحدة لحد 16 خانة، وممكن يتكرر مع مستخدمين تانيين. من غير رموز زي @ و .</span></label>
       <label class="field signup-only hidden-view">اسم المستخدم (Name)<input id="fullName" autocomplete="username" maxlength="16" dir="ltr"><span class="fhint">فريد (محدش يقدر ياخده بعدك): 4 لـ 16 خانة، حروف وأرقام و _ فقط، من غير مسافات أو رموز.</span></label>
       <label class="field signup-only hidden-view">مرحلتك الدراسية
         <select id="track">
@@ -78,7 +78,7 @@
   function dnError(v){
     if(!v) return 'اكتب الاسم الظاهر';
     if(/[^\p{L}\p{N} _-]/u.test(v)) return 'الاسم الظاهر مينفعش فيه رموز زي @ و . — المسموح حروف وأرقام ومسافة و _ و -';
-    if(Array.from(v).length > 8) return 'الاسم الظاهر لحد 8 خانات';
+    if(Array.from(v).length > 16) return 'الاسم الظاهر لحد 16 خانة';
     return '';
   }
   const tr = m => AR[m] || (/rate limit/i.test(m) ? 'بعتنا رسايل كتير، استنى شوية وجرب تاني' : m);

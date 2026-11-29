@@ -43,17 +43,17 @@ const App = {
     if(n > 16) return 'اسم المستخدم لازم يكون 16 خانة على الأكتر.';
     return '';
   },
-  /* الاسم الظاهر (Display name): لحد 8 خانات، ممكن يتكرر، من غير رموز زي @ و . */
+  /* الاسم الظاهر (Display name): من 1 لحد 16 خانة، ممكن يتكرر، من غير رموز زي @ و . */
   checkDisplayName(v){
     if(!v) return 'اكتب الاسم الظاهر.';
     if(/[^\p{L}\p{N} _-]/u.test(v)) return 'الاسم الظاهر مينفعش فيه رموز زي @ و . — المسموح حروف وأرقام ومسافة و _ و - .';
-    if(Array.from(v).length > 8) return 'الاسم الظاهر لحد 8 خانات.';
+    if(Array.from(v).length > 16) return 'الاسم الظاهر لحد 16 خانة.';
     return '';
   },
   errText(e){
     const m = (e && e.message) || String(e); let x;
     if((x = m.match(/DISPLAY_COOLDOWN:(\d+)/))) return `استنى ${x[1]} ثانية وجرب تاني.`;
-    if(/BAD_DISPLAY_NAME/.test(m)) return 'الاسم الظاهر مش مطابق للشروط (لحد 8 خانات من غير رموز زي @ و .).';
+    if(/BAD_DISPLAY_NAME/.test(m)) return 'الاسم الظاهر مش مطابق للشروط (من 1 لحد 16 خانة، من غير رموز زي @ و .).';
     if(/BAD_USERNAME/.test(m)) return 'اسم المستخدم لازم 4 لـ 16 خانة: حروف وأرقام و _ فقط.';
     if(/USERNAME_TAKEN/.test(m)) return 'اسم المستخدم ده مستخدم قبل كده، اختار غيره.';
     if((x = m.match(/NAME_LOCKED:(\d+)/))) return 'اسم المستخدم متقفل لحد ما يعدي 7 أيام من آخر تغيير.';
@@ -65,14 +65,14 @@ const App = {
     const isUser = kind === 'user';
     const cur = (isUser ? App.profile.full_name : App.profile.display_name) || '';
     await UI.form({
-      title: isUser ? 'لازم تختار اسم مستخدم' : 'لازم تغيّر الاسم الظاهر', icon: '✏️', okText: 'حفظ', maxLength: isUser ? 20 : 12,
+      title: isUser ? 'لازم تختار اسم مستخدم' : 'لازم تغيّر الاسم الظاهر', icon: '✏️', okText: 'حفظ', maxLength: 20,
       message: isUser
         ? 'اسم المستخدم هو اللي بيميزك على المنصة، ولازم يكون فريد (مفيش حد تاني يستخدمه).'
         : 'الاسم الظاهر الحالي مش مطابق للشروط الجديدة، ولازم تغيّره عشان تكمل.',
       rules: isUser
         ? ['حروف وأرقام وعلامة _ بس (من غير مسافات أو رموز)', 'من 4 لـ 16 خانة', 'لازم يكون اسم محدش استخدمه قبلك']
-        : ['من خانة واحدة لحد 8 خانات (حروف وأرقام ومسافة و _ و -)', 'من غير رموز زي @ و . أو أي رموز غريبة', 'ممكن يتكرر مع مستخدمين تانيين'],
-      initial: Array.from(cur.replace(isUser ? /[^\p{L}\p{N}_]/gu : /[^\p{L}\p{N} _-]/gu, '')).slice(0, isUser ? 16 : 8).join(''),
+        : ['من خانة واحدة لحد 16 خانة (حروف وأرقام ومسافة و _ و -)', 'من غير رموز زي @ و . أو أي رموز غريبة', 'ممكن يتكرر مع مستخدمين تانيين'],
+      initial: Array.from(cur.replace(isUser ? /[^\p{L}\p{N}_]/gu : /[^\p{L}\p{N} _-]/gu, '')).slice(0, 16).join(''),
       validate: isUser ? App.checkUsername : App.checkDisplayName,
       submit: async v => {
         try{

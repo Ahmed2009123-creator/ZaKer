@@ -11,7 +11,7 @@
     const m = (e && e.message) || String(e); let x;
     if((x = m.match(/NAME_LOCKED:(\d+)/))) return `اسم المستخدم متقفل، تقدر تغيّره بعد ${fmtLeft(+x[1])}`;
     if((x = m.match(/DISPLAY_COOLDOWN:(\d+)/))) return `استنى ${x[1]} ثانية قبل ما تغيّر الاسم الظاهر تاني`;
-    if(/BAD_DISPLAY_NAME/.test(m)) return 'الاسم الظاهر لحد 8 خانات من غير رموز زي @ و .';
+    if(/BAD_DISPLAY_NAME/.test(m)) return 'الاسم الظاهر من 1 لحد 16 خانة من غير رموز زي @ و .';
     if(/BAD_USERNAME/.test(m)) return 'اسم المستخدم لازم 4 لـ 16 خانة: حروف وأرقام و _ فقط';
     if(/USERNAME_TAKEN/.test(m)) return 'اسم المستخدم ده مستخدم قبل كده، اختار غيره';
     if(/could not find the function/i.test(m)) return 'لازم تشغّل ملف الـ SQL الجديد في Supabase الأول';
