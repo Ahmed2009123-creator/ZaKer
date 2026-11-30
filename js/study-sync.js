@@ -49,7 +49,7 @@ body{ background-image:var(--page-bg); font-family:var(--font-body); }
   document.addEventListener('profile-changed', () => { applyMiniTheme(miniPipWindow); applyMiniTheme(miniPopup); });
 
   // اسم المرحلة الرابعة
-  STAGES[3].name = 'حل الواجب';
+  STAGES[3].name = 'الحل';
 
   // إحصائيات المادة بتتسجل فورًا أول ما تخلص (مش لازم تستنى آخر اليوم)
   const origMarkCompleted = markInstanceCompleted;
