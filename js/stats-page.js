@@ -250,7 +250,7 @@ function renderWeekdayPattern(){
   const agg = Array.from({length:7}, () => ({ count:0, minutes:0 }));
 
   history.forEach(rec => {
-    const total = rec.entries.reduce((s,e) => s + e.minutes, 0);
+    const total = rec.entries.reduce((s,e) => s + (e.kind === 'break' ? 0 : e.minutes), 0);
     agg[rec.weekday].count++;
     agg[rec.weekday].minutes += total;
   });
@@ -282,7 +282,7 @@ function renderWeekdayPattern(){
 
 /* ---------------- آخر الأيام ---------------- */
 function renderRecentDays(){
-  const totals = history.map(r => r.entries.reduce((s,e) => s + e.minutes, 0));
+  const totals = history.map(r => r.entries.reduce((s,e) => s + (e.kind === 'break' ? 0 : e.minutes), 0));
   const avgAll = totals.reduce((a,b) => a+b, 0) / totals.length;
 
   const recent = [...history].sort((a,b) => b.date.localeCompare(a.date)).slice(0, 14);
@@ -290,7 +290,7 @@ function renderRecentDays(){
   container.innerHTML = '';
 
   recent.forEach(rec => {
-    const totalMinutes = rec.entries.reduce((s,e) => s + e.minutes, 0);
+    const totalMinutes = rec.entries.reduce((s,e) => s + (e.kind === 'break' ? 0 : e.minutes), 0);
     const tasksTotal = rec.entries.reduce((s,e) => s + e.tasksTotal, 0);
     const tasksDone = rec.entries.reduce((s,e) => s + e.tasksDone, 0);
 

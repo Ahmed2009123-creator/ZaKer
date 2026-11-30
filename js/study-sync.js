@@ -75,18 +75,148 @@ body{ background-image:var(--page-bg); font-family:var(--font-body); }
   }
 
   // أول اليوم (علاج تعفن الدماغ + الأذكار): كل الأزرار متعطلة ماعدا "مش قادر أكمل"، وبتفتح أول ما تدخل على أول مادة
+  const REST_PHASES = ['prayer', 'halfbreak', 'break'];
   function applyBrainrotLock(){
     if(!flow) return;
     const locked = flow.phase === 'brainrot' || flow.phase === 'adhkar';
     sequenceBtn.disabled = locked;
     lostBoxBtn.disabled = locked;
     miniNew.disabled = locked;
-    if(locked){ salahBtn.disabled = true; halfBreakBtn.disabled = true; rerouteBtn.disabled = true; }
+    // أي راحة شغالة (صلاة / نص ساعة / بريك في المسار): كل أزرار البار تتقفل ماعدا التسلسل و"مش قادر أكمل"
+    const resting = REST_PHASES.indexOf(flow.phase) >= 0;
+    miniNew.disabled = locked || resting;
+    if(locked || resting){ salahBtn.disabled = true; halfBreakBtn.disabled = true; rerouteBtn.disabled = true; }
     // لما القفل يخلص (أول ما الأذكار تخلص)، الدالة الأصلية بترجّع الصلاة والنص ساعة وتغيير المسار لحالتهم الطبيعية في التيك الجاي
   }
   const origUtilityVisibility = updateUtilityButtonsVisibility;
   updateUtilityButtonsVisibility = function(){ origUtilityVisibility(); applyBrainrotLock(); };
   applyBrainrotLock();
+  setInterval(() => { if(flow) updateUtilityButtonsVisibility(); }, 1000);
+
+  /* ---------- وقت المذاكرة الصافي: بنخصم وقت الصلاة ونص الساعة من وقت المادة والمرحلة ---------- */
+  function addRest(s, e){
+    if(!flow) return;
+    if(!Array.isArray(flow.rests)) flow.rests = [];
+    if(flow.rests.some(r => r.e === e)) return;
+    flow.rests.push({ s, e });
+    if(flow.rests.length > 40) flow.rests.shift();
+    persistFlow();
+  }
+  function netMs(startTs, endTs){
+    let ms = Math.max(0, endTs - startTs);
+    ((flow && flow.rests) || []).forEach(r => {
+      const o = Math.min(endTs, r.e) - Math.max(startTs, r.s);
+      if(o > 0) ms -= o;
+    });
+    return Math.max(0, ms);
+  }
+  const origPrayerCard = renderPrayerCard;
+  renderPrayerCard = function(){
+    if(flow && flow.prayerEndTime) addRest(flow.prayerEndTime - PRAYER_SECONDS * 1000, flow.prayerEndTime);
+    const r = origPrayerCard.apply(this, arguments); updateUtilityButtonsVisibility(); return r;
+  };
+  const origHalfCard = renderHalfBreakCard;
+  renderHalfBreakCard = function(){
+    if(flow && flow.halfBreakEndTime) addRest(flow.halfBreakEndTime - HALFBREAK_SECONDS * 1000, flow.halfBreakEndTime);
+    const r = origHalfCard.apply(this, arguments); updateUtilityButtonsVisibility(); return r;
+  };
+  const origBreakCard = renderBreakCard;
+  renderBreakCard = function(){ const r = origBreakCard.apply(this, arguments); updateUtilityButtonsVisibility(); return r; };
+
+  // نفس منطق study.js بالظبط، بس الدقايق صافي من غير الراحة (البريكات اللي في المسار نفسها بتفضل بوقتها الكامل)
+  closeEntryLog = function(index, endTs){
+    if(index == null || index < 0) return;
+    if(flow.entryStats[index]) return;
+    const entry = flow.subjects[index];
+    const startTs = flow.entryStarts[index];
+    if(!entry || startTs == null) return;
+    const minutes = Math.max(0, Math.round((entry.kind === 'break' ? (endTs - startTs) : netMs(startTs, endTs)) / 60000));
+    let tasksTotal = 0, tasksDone = 0;
+    if(entry.kind === 'subject'){
+      const d = ensureVariant(subjectDataKey(entry.variantId, entry.partIndex));
+      (entry.activeStages || []).forEach(st => {
+        const list = d.tasks[st.id] || [];
+        tasksTotal += list.length;
+        tasksDone += list.filter(t => t.done).length;
+      });
+    } else if(entry.kind === 'review'){
+      const d = ensureReviewData(reviewDataKey(entry.partIndex));
+      tasksTotal = d.tasks.length;
+      tasksDone = d.tasks.filter(t => t.done).length;
+    }
+    const entryStat = { kind: entry.kind, variantId: entry.variantId || null, partIndex: entry.partIndex,
+      displayName: entry.displayName, minutes, tasksTotal, tasksDone };
+    flow.entryStats[index] = entryStat;
+    recordEntryToHistory(entryStat);
+  };
+  closeStageLog = function(endTs){
+    if(!flow.currentStageKey) return;
+    const meta = flow.currentStageMeta;
+    const minutes = Math.max(0, Math.round(netMs(flow.currentStageStart, endTs) / 60000));
+    const stat = { variantId: meta.variantId, partIndex: meta.partIndex, stageId: meta.stageId, minutes };
+    flow.stageStats.push(stat);
+    recordStageStatToHistory(stat);
+    flow.currentStageKey = null; flow.currentStageStart = null; flow.currentStageMeta = null;
+  };
+
+  /* ---------- تغيير المسار (مصلّح) ---------- */
+  const rerouteConfirmNew = rerouteConfirmBtn.cloneNode(true);
+  rerouteConfirmBtn.replaceWith(rerouteConfirmNew);
+  rerouteConfirmNew.addEventListener('click', () => {
+    if(!flow) return;
+    if(flow.phase !== 'main'){
+      rerouteModal.classList.add('hidden-view');
+      UI.toast({ icon: '⏳', duration: 4500, message: 'مينفعش تغيّر المسار وانت في راحة أو صلاة. استنى لما ترجع للمذاكرة.' });
+      return;
+    }
+    if(flow.rerouteUsesLeft != null && flow.rerouteUsesLeft <= 0) return;
+    // نشيل أي مادة اتخلصت من الخطة المؤقتة بعد ما النافذة اتفتحت (نسخة النافذة ممكن تكون قديمة)
+    const doneIds = new Set(dayPlan.filter(d => d.completed).map(d => d.instanceId));
+    const plan = rerouteTempPlan.filter(d => !doneIds.has(d.instanceId));
+    if(plan.length === 0){
+      UI.toast({ icon: '⚠️', duration: 4000, message: 'الخطة الجديدة فاضية. ضيف مادة واحدة على الأقل.' });
+      return;
+    }
+
+    // نقفل المادة/المرحلة الشغالة وتتسجل (بوقتها الصافي)
+    closeStageLog(Date.now());
+    closeEntryLog(flow.loggedIndex, Date.now());
+
+    dayPlan = dayPlan.filter(d => d.completed).concat(plan);
+    persistDayPlan();
+
+    const named = withDisplayNames(plan);
+    flow.subjects = named.map(({ item, displayName }) => ({
+      kind: item.kind,
+      instanceId: item.instanceId,
+      variantId: item.kind === 'subject' ? item.variantId : null,
+      partIndex: item.partIndex,
+      displayName,
+      activeStages: item.kind === 'subject' ? STAGES.filter(s => !item.hiddenStages.includes(s.id)) : null,
+      durationMin: item.kind === 'break' ? (item.durationMin || 5) : null,
+    }));
+    flow.subjectIndex = 0;
+    flow.stageIndex = 0;
+    flow.loggedIndex = -1;
+    // دول بيتسجلوا بترتيب المكان في اليوم، فلازم يتصفّروا مع القايمة الجديدة (ده كان سبب اللخبطة)
+    flow.entryStarts = [];
+    flow.entryStats = [];
+    flow.currentStageKey = null;
+    flow.currentStageStart = null;
+    flow.currentStageMeta = null;
+    flow.breakEndTime = null;
+    ['breakInterval', 'prayerInterval', 'halfBreakInterval'].forEach(k => { if(flow[k]) clearInterval(flow[k]); });
+    if(flow.rerouteUsesLeft == null) flow.rerouteUsesLeft = 3;
+    flow.rerouteUsesLeft--;
+    flow.planRev = (flow.planRev || 0) + 1; // الأجهزة التانية القديمة ما تقدرش ترجّع الخطة القديمة
+
+    persistFlow();
+    Store.flush();
+    updateRerouteButtonState();
+    rerouteModal.classList.add('hidden-view');
+    renderStage();
+    updateUtilityButtonsVisibility();
+  });
 
   // زرار "مش قادر أكمل": لوحة تأكيد بتصميم الصفحة بدل confirm بتاعة المتصفح
   // (بنستبدل الزرار بنسخة منه عشان نشيل الـ listener القديم)
@@ -126,7 +256,7 @@ body{ background-image:var(--page-bg); font-family:var(--font-body); }
     btn.before(wrap);
   }
   const origRenderStage = renderStage;
-  renderStage = function(){ const r = origRenderStage.apply(this, arguments); injectPlatforms(); return r; };
+  renderStage = function(){ const r = origRenderStage.apply(this, arguments); injectPlatforms(); updateUtilityButtonsVisibility(); return r; };
   if(flow && flow.phase === 'main') renderStage();
 
   /* ---------- 2) استقبال التغييرات من الأجهزة التانية ---------- */
@@ -156,9 +286,16 @@ body{ background-image:var(--page-bg); font-family:var(--font-body); }
     if(!flow){ resumeFlowIfAny(); return; } // اليوم بدأ على جهاز تاني
     let incoming;
     try{ incoming = JSON.parse(raw); }catch(e){ return; }
-    const structural = STRUCTURAL.some(k => incoming[k] !== flow[k]) ||
+    const inRev = incoming.planRev || 0, myRev = flow.planRev || 0;
+    if(inRev < myRev){ // جهاز قديم كتب فوق خطة أحدث: نثبّت نسختنا ونرجّعها
+      persistFlow(); Store.flush(); return;
+    }
+    const structural = inRev !== myRev || STRUCTURAL.some(k => incoming[k] !== flow[k]) ||
                        JSON.stringify(incoming.subjects) !== JSON.stringify(flow.subjects);
-    if(structural){ stopTimers(flow); resumeFlowIfAny(); }
+    if(structural){
+      if(inRev !== myRev) rerouteModal.classList.add('hidden-view'); // المسار اتغيّر من جهاز تاني
+      stopTimers(flow); resumeFlowIfAny();
+    }
     else { Object.assign(flow, incoming); updateRemainingLabel(); renderLostBox(); }
   }
 
