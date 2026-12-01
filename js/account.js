@@ -36,11 +36,19 @@
   function paintLive(){
     const p = App.profile;
     $('acctAvatar').innerHTML = App.avatar(p, 'xl');
-    $('pointsNum').textContent = App.points();
-    const inHour = (p.study_minutes || 0) % 60;
-    $('pointsBar').style.width = (inHour / 60 * 100) + '%';
-    $('pointsNote').textContent = `باقي ${60 - inHour} دقيقة مذاكرة على الـ 10 نقاط الجايين`;
+    if(!isG){
+      $('pointsNum').textContent = App.points();
+      const inHour = (p.study_minutes || 0) % 60;
+      $('pointsBar').style.width = (inHour / 60 * 100) + '%';
+      $('pointsNote').textContent = `باقي ${60 - inHour} دقيقة مذاكرة على الـ 10 نقاط الجايين`;
+    }
     paintNameLock();
+  }
+  const isG = App.isGuardian();
+  if(isG){
+    document.querySelectorAll('.student-only').forEach(el => el.remove());
+    document.querySelectorAll('.guardian-only').forEach(el => el.classList.remove('hidden-view'));
+    $('pageSub').textContent = 'بياناتك (حساب ولي أمر)';
   }
   const p0 = App.profile;
   $('displayName').value = p0.display_name || '';
@@ -50,7 +58,8 @@
   document.addEventListener('profile-changed', paintLive);
 
   /* ---------- المرحلة الدراسية ---------- */
-  const ts = $('trackSelect');
+  const ts = isG ? null : $('trackSelect');
+  if(ts){
   ts.innerHTML = Object.entries(TRACKS).map(([id, t]) => `<option value="${id}">${t.label}</option>`).join('');
   ts.value = p0.track;
   ts.addEventListener('change', async () => {
@@ -70,6 +79,7 @@
       msg('اتغيرت المرحلة ✓', true);
     }catch(e){ ts.value = prev; msg(mapErr(e)); }
   });
+  }
 
   /* ---------- منصات المدرسين (لحد منصتين لكل مادة، حسب مرحلتك) ---------- */
   function buildPlatforms(){
@@ -85,7 +95,7 @@
         </div>`;
       }).join('') + `</div>`).join('');
   }
-  buildPlatforms();
+  if(!isG) buildPlatforms();
 
   function collectPlatforms(){
     let out = {};
@@ -113,7 +123,7 @@
     if(dnErr) return msg(dnErr);
     const unErr = App.checkUsername(full);
     if(unErr) return msg(unErr);
-    const pl = collectPlatforms();
+    const pl = isG ? { out: null } : collectPlatforms();
     if(pl.error) return msg(pl.error);
 
     const nameChanged = full !== p.full_name, dispChanged = display !== p.display_name;
@@ -131,8 +141,7 @@
           if(error) throw error;
           Object.assign(App.profile, data);
         }
-        Store.setItem('almansa_platforms', JSON.stringify(pl.out));
-        await Store.flush();
+        if(!isG){ Store.setItem('almansa_platforms', JSON.stringify(pl.out)); await Store.flush(); }
       });
       $('displayName').value = App.profile.display_name;
       $('fullName').value = App.profile.full_name;

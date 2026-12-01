@@ -28,14 +28,16 @@
     <form class="auth-form" id="authForm" novalidate>
       <label class="field signup-only hidden-view">الاسم الظاهر (Display name)<input id="displayName" maxlength="16"><span class="fhint">من خانة واحدة لحد 16 خانة، وممكن يتكرر مع مستخدمين تانيين. من غير رموز زي @ و .</span></label>
       <label class="field signup-only hidden-view">اسم المستخدم (Name)<input id="fullName" autocomplete="username" maxlength="16" dir="ltr"><span class="fhint">فريد (محدش يقدر ياخده بعدك): 4 لـ 16 خانة، حروف وأرقام و _ فقط، من غير مسافات أو رموز.</span></label>
-      <label class="field signup-only hidden-view">مرحلتك الدراسية
+      <label class="field signup-only hidden-view">مرحلتك الدراسية (أو اختار "ولي أمر")
         <select id="track">
           <option value="">اختار...</option>
           <option value="prep">إعدادي</option>
           <option value="sci_science">ثانوي — علمي علوم</option>
           <option value="sci_math">ثانوي — علمي رياضة</option>
           <option value="arts">ثانوي — أدبي</option>
+          <option value="parent">ولي أمر</option>
         </select>
+        <span class="fhint">لو اخترت "ولي أمر" هيبقى حسابك للمتابعة بس، من غير مذاكرة. نوع الحساب مينفعش يتغير بعد كده.</span>
       </label>
       <label class="field">الإيميل<input id="email" type="email" autocomplete="email" dir="ltr" required></label>
       <label class="field">الباسورد<input id="password" type="password" autocomplete="current-password" dir="ltr" minlength="6" required></label>
@@ -124,7 +126,7 @@
         if(dnErr) throw new Error(dnErr);
         const unErr = unError(fullName);
         if(unErr) throw new Error(unErr);
-        if(!track) throw new Error('اختار مرحلتك الدراسية');
+        if(!track) throw new Error('اختار مرحلتك الدراسية أو "ولي أمر"');
         if(password.length < 6) throw new Error('الباسورد لازم 6 حروف على الأقل');
         await UI.busy('جاري إنشاء الحساب…', async () => {
           const av = await sb.rpc('username_available', { p_name: fullName });

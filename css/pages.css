@@ -306,3 +306,73 @@ html.is-phone .flow-points{ display:none; }
 .pw-eye{ position:absolute; top:50%; right:8px; transform:translateY(-50%); width:32px; height:32px; border:none; border-radius:8px;
   background:transparent; color:var(--muted); cursor:pointer; display:flex; align-items:center; justify-content:center; padding:0; }
 .pw-eye:hover{ color:var(--gold-bright); background:var(--panel-strong); }
+
+
+/* ===================== متابعة ولي الأمر (تحديث 14) ===================== */
+.nav-link{ position:relative; }
+.nav-badge{ margin-inline-start:auto; min-width:22px; height:22px; padding:0 6px; border-radius:999px; background:#e53935; color:#fff;
+  font-style:normal; font-size:.74rem; font-weight:800; display:inline-flex; align-items:center; justify-content:center; box-shadow:0 0 0 2px var(--bg-2); }
+.pv-wrap{ max-width:900px; }
+.pv-info{ font-size:.88rem; line-height:1.9; color:var(--muted); }
+.pv-info b{ color:var(--gold-bright); }
+.pv-info p{ margin:6px 0 0; }
+.pv-section{ margin-bottom:30px; }
+.pv-count{ display:inline-block; min-width:24px; padding:0 8px; margin-inline-start:6px; border-radius:999px; background:#e53935; color:#fff; font-size:.78rem; text-align:center; }
+.pv-empty{ padding:18px; text-align:center; color:var(--dim); border:1px dashed var(--border-gold); border-radius:var(--radius); font-size:.9rem; }
+.pv-card{ padding:18px; }
+.pv-row{ display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+.pv-who{ display:flex; flex-direction:column; min-width:0; line-height:1.5; flex:1; }
+.pv-who b{ font-size:1.02rem; overflow:hidden; text-overflow:ellipsis; }
+.pv-who small{ color:var(--muted); text-align:start; }
+.pv-timer{ font-size:.8rem; color:var(--muted); font-family:var(--font-mono); }
+.pv-text{ margin:12px 0 4px; font-size:.9rem; color:var(--muted); line-height:1.8; }
+.pv-actions{ display:flex; gap:10px; flex-wrap:wrap; margin-top:12px; }
+.pv-actions button,.pv-actions a{ padding:10px 22px; }
+.pv-code-row{ display:flex; gap:10px; margin-top:12px; align-items:center; flex-wrap:wrap; }
+.pv-code-input{ flex:1; min-width:150px; text-align:center; letter-spacing:.5em; font-size:1.4rem; font-family:var(--font-mono);
+  background:var(--soft-dark); border:1px solid var(--border-gold-strong); border-radius:12px; padding:10px; color:var(--ivory); }
+.pv-code-input:focus{ outline:none; border-color:var(--gold); box-shadow:0 0 0 3px color-mix(in srgb,var(--gold) 22%,transparent); }
+.pv-meta{ margin-top:10px; font-size:.82rem; color:var(--muted); }
+.pv-pending{ margin-top:12px; padding:12px 14px; border-radius:12px; background:var(--important-bg); border:1px solid color-mix(in srgb,var(--danger-text) 40%,transparent); font-size:.86rem; line-height:1.8; }
+.pv-end,.pv-follow{ padding:9px 20px; font-size:.88rem; white-space:nowrap; }
+.pv-follow{ text-decoration:none; }
+.pv-foot{ margin-top:10px; text-align:end; }
+.pv-link{ background:none; border:none; color:var(--dim); font-family:inherit; font-size:.78rem; cursor:pointer; text-decoration:underline; padding:2px; }
+.pv-link:hover{ color:var(--danger-text); }
+.pv-top{ margin-bottom:18px; text-align:center; }
+.pv-top .primary-btn{ padding:13px 34px; font-size:1.02rem; }
+.pv-codecard{ text-align:center; border-color:var(--border-gold-strong); }
+.pv-codehead{ font-size:.85rem; color:var(--muted); }
+.pv-bigcode{ font-family:var(--font-mono); font-size:2.6rem; font-weight:700; letter-spacing:.35em; color:var(--gold-bright); padding:6px 0 2px; user-select:all; }
+.pv-codecard .pv-actions{ justify-content:center; }
+/* حالة الطالب: أخضر = فاتح المنصة، رمادي = مقفل، برتقالي = بيذاكر */
+.pv-ava{ position:relative; display:inline-block; flex:none; }
+.pv-dot{ display:inline-block; width:14px; height:14px; border-radius:50%; border:2px solid var(--bg-2); vertical-align:middle; }
+.pv-ava .pv-dot{ position:absolute; bottom:1px; inset-inline-end:1px; width:16px; height:16px; }
+.pv-ava .avatar.xl + .pv-dot{ width:26px; height:26px; bottom:6px; inset-inline-end:6px; border-width:3px; }
+.pv-dot.on{ background:#34c759; } .pv-dot.off{ background:#8e8e93; } .pv-dot.busy{ background:#ff9500; }
+.pv-status.on{ color:#34c759; } .pv-status.off{ color:var(--muted); } .pv-status.busy{ color:#ff9500; font-weight:700; }
+.pv-hero{ display:flex; align-items:center; gap:22px; flex-wrap:wrap; }
+.pv-hero h2{ margin:0; font-size:1.5rem; color:var(--ivory); }
+.pv-hero-user{ color:var(--muted); text-align:start; font-size:.9rem; margin:2px 0 8px; }
+.pv-hero-text{ min-width:0; }
+.pv-legend{ margin-top:8px; font-size:.74rem; color:var(--dim); display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+.pv-legend .pv-dot{ width:10px; height:10px; margin-inline-start:8px; }
+.pv-back{ display:inline-block; margin-bottom:14px; padding:9px 20px; text-decoration:none; }
+.pv-statstitle{ font-size:1.4rem; margin:26px 0 12px; }
+.pv-tiles{ display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:12px; margin-bottom:26px; }
+.pv-tile{ padding:14px; border-radius:14px; background:var(--panel); border:1px solid var(--border-gold); text-align:center; }
+.pv-tile small{ display:block; color:var(--muted); font-size:.76rem; margin-bottom:4px; }
+.pv-tile b{ font-size:1.25rem; color:var(--gold-bright); }
+.pv-tiles.flash .pv-tile{ animation:pvFlash 1.6s ease; }
+@keyframes pvFlash{ 0%{ box-shadow:0 0 0 3px #ff9500; } 100%{ box-shadow:0 0 0 0 transparent; } }
+.pv-badges{ display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; }
+.pv-b{ font-size:.7rem; padding:3px 10px; border-radius:999px; background:var(--soft-dark); border:1px solid var(--border-gold); color:var(--muted); font-weight:700; }
+.pv-b.ok{ color:#34c759; } .pv-b.acc{ color:var(--gold-bright); } .pv-b.hot{ color:var(--danger-text); background:var(--important-bg); } .pv-b.slow{ color:#ff9500; }
+.pv-prog{ margin-top:12px; }
+.pv-chips{ display:flex; gap:8px; flex-wrap:wrap; }
+.pv-chip{ padding:6px 14px; border-radius:999px; font-size:.82rem; background:var(--panel); border:1px solid var(--border-gold); color:var(--muted); }
+.pv-chip.done{ opacity:.55; text-decoration:line-through; }
+.pv-chip.now{ border-color:#ff9500; color:#ff9500; font-weight:800; }
+.avatar.lg{ width:64px; height:64px; font-size:1.6rem; }
+@media(max-width:560px){ .pv-bigcode{ font-size:2rem; letter-spacing:.2em; } .pv-follow,.pv-end{ width:100%; text-align:center; } .pv-hero{ justify-content:center; text-align:center; } }

@@ -18,7 +18,7 @@
 <body class="page">
 <div class="splash" id="splash"><div class="splash-brand">ZaKer</div><div class="spinner"></div><div class="splash-note"></div></div>
 <main class="page-wrap">
-  <header class="page-head"><h1>حسابي</h1><p>بياناتك ونقاطك</p></header>
+  <header class="page-head"><h1>حسابي</h1><p id="pageSub">بياناتك ونقاطك</p></header>
 
   <section class="card">
     <div class="acct-top">
@@ -41,7 +41,7 @@
     </div>
   </section>
 
-  <section class="card">
+  <section class="card student-only">
     <h2>المرحلة الدراسية</h2>
     <label class="field">موادك في المذاكرة بتتحدد على حسب مرحلتك
       <select id="trackSelect"></select>
@@ -54,7 +54,7 @@
     <button class="ghost-btn" id="changePwBtn" type="button">تغيير الباسورد</button>
   </section>
 
-  <section class="card points-card">
+  <section class="card points-card student-only">
     <div class="points-num"><span id="pointsNum">0</span><small>نقطة</small></div>
     <div class="points-side">
       <b>كل 60 دقيقة مذاكرة = 10 نقاط</b>
@@ -63,12 +63,15 @@
     </div>
   </section>
 
-  <div class="acct-actions">
+  <div class="acct-actions student-only">
     <a class="primary-btn" href="study.html">ابدأ مذاكرة دلوقتي</a>
     <a class="ghost-btn" href="stats.html">الإحصائيات</a>
   </div>
+  <div class="acct-actions guardian-only hidden-view">
+    <a class="primary-btn" href="parents.html">تابع طلابك</a>
+  </div>
 
-  <section class="card">
+  <section class="card student-only">
     <h2>روابط منصات المدرسين</h2>
     <p class="hint" style="margin-top:0">حط روابط منصات المدرسين بتوعك علشان تظهرلك وانت بتذاكر. كل مادة تقدر تحط فيها لحد منصتين، وهيظهروا كأزرار جوا المادة باسم المنصة اللي تكتبه.</p>
     <div id="platformsBox" class="plat-box"></div>

@@ -26,14 +26,23 @@ const NAV_ITEMS = [
   ['account', 'account.html', '👤', 'حسابي'],
   ['study',   'study.html',   '📚', 'المذاكرة'],
   ['stats',   'stats.html',   '📊', 'الإحصائيات'],
+  ['parents', 'parents.html', '👪', 'متابعة أولياء الأمور'],
   ['themes',  'themes.html',  '🎨', 'التصاميم'],
 ];
+/* حساب ولي الأمر: الحساب + متابعة الطلاب بس */
+const NAV_GUARDIAN = [
+  ['account', 'account.html', '👤', 'حسابي'],
+  ['parents', 'parents.html', '👨‍👩‍👧', 'تابع طلابك'],
+  ['themes',  'themes.html',  '🎨', 'التصاميم'],
+];
+const GUARDIAN_BLOCKED_PAGES = ['study', 'stats'];
 
 const App = {
   user: null, profile: null,
   esc: s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
   points(p = App.profile){ return Math.floor(((p && p.study_minutes) || 0) / 60) * 10; },
   shownName(p = App.profile){ return (p && p.display_name) || 'مستخدم'; },
+  isGuardian(p = App.profile){ return !!(p && p.role === 'guardian'); },
   /* اسم المستخدم (Name): فريد، 4 لـ 16 خانة، حروف وأرقام و _ فقط */
   checkUsername(v){
     if(/\s/.test(v)) return 'اسم المستخدم مينفعش فيه مسافات.';
@@ -187,7 +196,8 @@ const App = {
   refreshNav(){
     const box = document.getElementById('navUser');
     if(!box || !App.profile) return;
-    box.innerHTML = `${App.avatar()}<div class="nav-user-text"><b>${App.esc(App.shownName())}</b><span>⭐ ${App.points()} نقطة</span></div>`;
+    const sub = App.isGuardian() ? 'ولي أمر' : `⭐ ${App.points()} نقطة`;
+    box.innerHTML = `${App.avatar()}<div class="nav-user-text"><b>${App.esc(App.shownName())}</b><span>${sub}</span></div>`;
   },
 
   injectNav(page){
@@ -196,8 +206,9 @@ const App = {
     nav.className = 'app-nav'; nav.id = 'appNav';
     nav.innerHTML =
       `<button class="nav-close" id="navClose" type="button" aria-label="إغلاق">×</button><div class="nav-brand">ZaKer</div><div class="nav-user" id="navUser"></div>` +
-      NAV_ITEMS.map(([id, href, ic, label]) =>
-        `<a class="nav-link${id === page ? ' active' : ''}" href="${href}"><span>${ic}</span><b>${label}</b></a>`).join('') +
+      (App.isGuardian() ? NAV_GUARDIAN : NAV_ITEMS).map(([id, href, ic, label]) =>
+        `<a class="nav-link${id === page ? ' active' : ''}" href="${href}"><span>${ic}</span><b>${label}</b>` +
+        (id === 'parents' ? '<i class="nav-badge hidden-view" id="navBadge"></i>' : '') + `</a>`).join('') +
       `<div class="nav-spacer"></div>` +
       `<button class="nav-link nav-danger" id="deleteAcctBtn" type="button"><span>🗑️</span><b>حذف الحساب</b></button>` +
       `<button class="nav-link nav-logout" id="logoutBtn"><span>🚪</span><b>تسجيل الخروج</b></button>`;
@@ -221,6 +232,69 @@ const App = {
     document.getElementById('logoutBtn').addEventListener('click', App.logout);
     document.getElementById('deleteAcctBtn').addEventListener('click', App.deleteAccount);
     App.refreshNav();
+  },
+
+  /* ---------- متابعة ولي الأمر: الشارة الحمرا والإشعارات (صندوق الوارد) ---------- */
+  setBadge(n){
+    App._badge = n || 0;
+    const el = document.getElementById('navBadge');
+    if(!el) return;
+    el.textContent = n > 9 ? '9+' : String(n);
+    el.classList.toggle('hidden-view', !n);
+  },
+  noteText(n, role){
+    const u = (n.payload && n.payload.username) || '';
+    const T = role === 'guardian' ? {
+      student_linked:   `تمت مشاركة حسابك بحساب الطالب ${u}`,
+      request_rejected: `الطالب ${u} رفض طلب المتابعة`,
+      cancel_requested: `الطالب ${u} عايز يلغي المراقبة. راجع قسم \"تابع طلابك\"`,
+      cancel_auto:      `اتلغت متابعة الطالب ${u} تلقائيًا لأن طلب الإلغاء فضل 7 أيام من غير رد`,
+    } : {
+      guardian_linked:  `رحّب بولي أمرك ${u} في حسابك`,
+      cancel_approved:  `ولي الأمر ${u} وافق على إلغاء المراقبة`,
+      cancel_rejected:  `ولي الأمر ${u} رفض طلب إلغاء المراقبة`,
+      guardian_removed: `ولي الأمر ${u} أوقف متابعة حسابك`,
+      cancel_auto:      `اتلغت مراقبة ولي الأمر ${u} تلقائيًا لأنه ما ردش على طلب الإلغاء خلال 7 أيام`,
+    };
+    return T[n.kind] || '';
+  },
+  startInbox(){
+    const tick = async () => {
+      if(document.visibilityState === 'hidden') return;
+      try{
+        const { data, error } = await sb.rpc('my_inbox');
+        if(error || !data || data.code !== 'OK') return;
+        App.setBadge(data.badge);
+        (data.notes || []).forEach(n => {
+          const t = App.noteText(n, data.role);
+          if(t) UI.toast({ icon: '👪', message: t, duration: 8000 });
+        });
+        if((data.notes || []).length) document.dispatchEvent(new CustomEvent('inbox-notes', { detail: data.notes }));
+        document.dispatchEvent(new CustomEvent('inbox-badge', { detail: data.badge }));
+      }catch(e){}
+    };
+    tick();
+    setInterval(tick, 20000);
+    document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') tick(); });
+  },
+  /* نبضة الحضور للطالب: أونلاين / بيذاكر (من صفحة المذاكرة بس) / في راحة */
+  startPresence(page){
+    const info = () => {
+      let status = 'online', subject = null;
+      if(page === 'study' && typeof flow !== 'undefined' && flow && flow.phase){
+        const e = flow.subjects && flow.subjects[flow.subjectIndex];
+        if(flow.phase === 'main' && e && e.kind !== 'break'){ status = 'studying'; subject = e.displayName; }
+        else if(flow.phase === 'break' || flow.phase === 'prayer' || flow.phase === 'halfbreak') status = 'break';
+      }
+      return { status, subject };
+    };
+    const beat = () => {
+      const { status, subject } = info();
+      sb.rpc('student_heartbeat', { p_device: Store.device, p_status: status, p_subject: subject }).then(() => {}, () => {});
+    };
+    beat();
+    setInterval(() => { if(document.visibilityState === 'visible' || page === 'study') beat(); }, 30000);
+    document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') beat(); });
   },
 
   async logout(){
@@ -250,8 +324,10 @@ const App = {
       App._pwAt = App.profile.password_changed_at || null;
       if(App._pwAt && new Date(App._pwAt) > new Date(session.user.last_sign_in_at || 0)) await App.forceLogout();
       App.applyTheme(App.profile.theme);
+      // ولي الأمر ملوش صفحات المذاكرة والإحصائيات والتصاميم
+      if(App.isGuardian() && GUARDIAN_BLOCKED_PAGES.includes(page)){ location.replace('parents.html'); await new Promise(() => {}); }
       App.injectNav(page);
-      if(!App.profile.track) await App.pickTrack();
+      if(!App.isGuardian() && !App.profile.track) await App.pickTrack();
       if(App.checkUsername(App.profile.full_name || '')) await App.fixName('user');
       if(App.checkDisplayName(App.profile.display_name || '')) await App.fixName('display');
 
@@ -264,6 +340,9 @@ const App = {
           App.refreshNav();
           document.dispatchEvent(new CustomEvent('profile-changed'));
         }).subscribe();
+
+      App.startInbox();
+      if(!App.isGuardian()) App.startPresence(page);
 
       const recheck = async () => { if(!(await Auth.isValid())) App.forceLogout('expired'); };
       setInterval(recheck, 60000);

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#101423">
+<link rel="icon" href="ICON.png">
+<link rel="apple-touch-icon" href="ICON.png">
+<title>ZaKer — متابعة ولي الأمر</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&family=Aref+Ruqaa&family=Amiri:wght@400;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("theme_hint")||"classic"}catch(e){}</script>
+<link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/pages.css">
+</head>
+<body class="page">
+<div class="splash" id="splash"><div class="splash-brand">ZaKer</div><div class="spinner"></div><div class="splash-note"></div></div>
+<main class="page-wrap pv-wrap">
+  <header class="page-head"><h1 id="pvTitle">متابعة ولي الأمر</h1><p id="pvSub"></p></header>
+  <div id="pvRoot"></div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.50.0/dist/umd/supabase.js"></script>
+<script src="js/core.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/layout.js"></script>
+<script>App.boot('parents').then(() => App.loadScripts(['js/parents.js']));</script>
+</body>
+</html>
