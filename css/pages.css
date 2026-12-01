@@ -376,3 +376,18 @@ html.is-phone .flow-points{ display:none; }
 .pv-chip.now{ border-color:#ff9500; color:#ff9500; font-weight:800; }
 .avatar.lg{ width:64px; height:64px; font-size:1.6rem; }
 @media(max-width:560px){ .pv-bigcode{ font-size:2rem; letter-spacing:.2em; } .pv-follow,.pv-end{ width:100%; text-align:center; } .pv-hero{ justify-content:center; text-align:center; } }
+
+/* ===== تحديث 15: الفترات والمميزات في الإحصائيات ===== */
+.sc-highlights{ display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; }
+.sc-hl{ padding:14px 16px; border-radius:14px; background:var(--panel); border:1px solid var(--border-gold); display:flex; flex-direction:column; gap:4px; }
+.sc-hl span{ font-size:.8rem; color:var(--muted); } .sc-hl b{ font-size:1.1rem; color:var(--ivory); } .sc-hl small{ color:var(--dim); font-size:.76rem; }
+.sc-hl.busy{ border-color:color-mix(in srgb,var(--danger-text) 45%,transparent); } .sc-hl.calm{ border-color:color-mix(in srgb,#34c759 45%,transparent); }
+.sc-stagelist{ grid-column:1/-1; display:flex; flex-direction:column; gap:8px; margin-top:10px; width:100%; }
+.sc-stagerow{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; font-size:.82rem; padding:8px 12px; border-radius:12px; background:var(--soft-dark); }
+.sc-stage{ padding:2px 10px; border-radius:999px; border:1px solid var(--border-gold); color:var(--muted); }
+.sc-day{ flex-wrap:wrap; }
+.sc-daytotal{ margin-inline-start:8px; color:var(--gold-bright); }
+.sc-plus{ font-style:normal; font-size:.75rem; padding:2px 8px; border-radius:999px; background:var(--soft-dark); border:1px solid var(--border-gold); color:var(--muted); margin-inline-start:6px; }
+.sc-sessions{ flex-basis:100%; display:flex; flex-direction:column; gap:6px; margin-top:8px; padding-top:8px; border-top:1px dashed var(--border-gold); }
+.sc-session{ display:flex; gap:14px; flex-wrap:wrap; font-size:.8rem; color:var(--muted); }
+.sc-session b{ color:var(--ivory); }

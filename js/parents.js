@@ -262,19 +262,18 @@
     };
     async function addStudent(){
       let result = null;
-      const name = await UI.form({
-        title: 'أضف طالبًا', icon: '👨‍👩‍👧', okText: 'ابعت الطلب', maxLength: 16,
-        message: 'اكتب اسم حساب الطالب (Name) بالظبط، مش الاسم الظاهر.',
-        rules: ['هيظهرلك كود، والطالب يدخله عنده بعد ما يوافق', 'الكود بينتهي بعد 10 دقايق'],
-        placeholder: 'اسم حساب الطالب',
-        validate: v => App.checkUsername(v),
+      const out = await UI.fields({
+        title: 'أضف طالبًا', icon: '👨‍👩‍👧', okText: 'ابعت الطلب', cancelText: 'إلغاء',
+        message: 'اكتب اسم حساب الطالب (Name) بالظبط، مش الاسم الظاهر. هيظهرلك كود والطالب يدخله عنده بعد ما يوافق، والكود بينتهي بعد 10 دقايق.',
+        fields: [{ id: 'name', label: 'اسم حساب الطالب', maxLength: 16 }],
+        validate: v => App.checkUsername(v.name),
         submit: async v => {
-          const r = await rpc('guardian_request_link', { p_username: v });
+          const r = await rpc('guardian_request_link', { p_username: v.name.trim() });
           if(r.code !== 'OK') throw new Error(reqErr(r));
           result = r;
         },
       });
-      if(name && result){
+      if(out && result){
         UI.toast({ icon: '✅', message: result.existing ? 'عندك طلب معلق لنفس الطالب، ده الكود بتاعه.' : 'اتبعت الطلب للطالب. الكود ظاهر قدامك.' });
         await refresh();
         const c = box.querySelector('.pv-codecard'); if(c) c.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -315,47 +314,11 @@
      ولي الأمر — صفحة متابعة طالب واحد
      ====================================================================== */
   function guardianDetail(studentId){
+    const vid = ++viewId, box = mount();
     document.getElementById('pvTitle').textContent = 'متابعة الطالب';
     document.getElementById('pvSub').textContent = '';
-    const vid = ++viewId, box = mount();
-    let sigPresence = '', sigStats = null, first = true, snap = null;
-
-    function aggregate(records){
-      const agg = {};
-      records.forEach(rec => (rec.entries || []).forEach(e => {
-        if(e.kind === 'break') return;
-        const key = e.kind === 'review' ? 'review' : e.variantId;
-        const a = agg[key] || (agg[key] = { minutes: 0, count: 0 });
-        a.minutes += e.minutes || 0; a.count++;
-      }));
-      return Object.entries(agg).map(([key, v]) => ({ key, ...v })).sort((a, b) => b.minutes - a.minutes);
-    }
-    const dayTotal = rec => (rec.entries || []).reduce((s, e) => s + (e.kind === 'break' ? 0 : (e.minutes || 0)), 0);
-    const dayKey = (off = 0) => new Date(Date.now() - off * 86400000).toISOString().slice(0, 10);
-    const weekStart = k => {
-      const d = new Date(k + 'T00:00:00Z'), back = (d.getUTCDay() + 1) % 7; // الأسبوع بيبدأ السبت
-      d.setUTCDate(d.getUTCDate() - back); return d.toISOString().slice(0, 10);
-    };
-
-    function bars(rows, fmt){
-      const max = Math.max(1, ...rows.map(r => r.value));
-      return `<div class="stat-bars">${rows.map(r => `
-        <div class="stat-bar-row"><span>${esc(r.label)}</span>
-          <span class="stat-bar-track"><i class="stat-bar-fill" style="width:${Math.round(r.value / max * 100)}%${r.color ? ';background:' + r.color : ''}"></i></span>
-          <span class="stat-bar-value">${fmt(r.value)}${r.note ? ' · ' + esc(r.note) : ''}</span></div>`).join('')}</div>`;
-    }
-
-    function longTime(history){
-      const entries = [];
-      history.forEach(rec => (rec.entries || []).forEach(e => { if(e.kind === 'subject') entries.push(e); }));
-      if(entries.length < MIN_BASELINE_SAMPLES) return {};
-      const base = entries.reduce((s, e) => s + (e.minutes || 0), 0) / entries.length;
-      const per = {};
-      entries.forEach(e => { const p = per[e.variantId] || (per[e.variantId] = { n: 0, m: 0 }); p.n++; p.m += e.minutes || 0; });
-      const out = {};
-      Object.entries(per).forEach(([k, v]) => { if(v.n >= MIN_OCCURRENCES && v.m / v.n >= base * BUSY_RATIO) out[k] = { avg: v.m / v.n, base, n: v.n }; });
-      return out;
-    }
+    const SC = StatsCore;
+    let sigPresence = '', sigStats = null, first = true, snap = null, weeksOpen = false, selWeek = 0;
 
     function headerHtml(s){
       const pr = s.presence || {};
@@ -372,51 +335,39 @@
       </div>`;
     }
 
+    function weeksHtml(hist){
+      const weeks = SC.weekBuckets(hist).reverse();
+      if(!weeks.length) return '';
+      if(selWeek >= weeks.length) selWeek = 0;
+      return `<div class="week-tabs" id="pvWeekTabs">${weeks.map((w, i) => `<button type="button" class="week-tab${i === selWeek ? ' active' : ''}" data-week="${i}">${SC.weekLabel(w)}</button>`).join('')}</div>
+        <div class="stat-cards">${SC.subjectCardsHtml(SC.computeSubjectAgg(SC.recordsInWeek(hist, weeks[selWeek])))}</div>`;
+    }
+
     function statsHtml(s){
-      const hist = (s.history || []).slice().sort((a, b) => (a.date < b.date ? 1 : -1));
-      const today = dayKey(0);
-      const todayRecs = hist.filter(r => r.date === today);
-      const last7 = hist.filter(r => r.date >= dayKey(6));
-      const todayMin = todayRecs.reduce((a, r) => a + dayTotal(r), 0);
-      const weekMin = last7.reduce((a, r) => a + dayTotal(r), 0);
+      const hist = s.history || [];
+      const today = SC.localKey();
+      const todayMin = hist.filter(r => r.date === today).reduce((a, r) => a + SC.recTotal(r), 0);
+      const last7 = SC.lastDaysRecords(hist, 7);
+      const weekMin = last7.reduce((a, r) => a + SC.recTotal(r), 0);
       const points = Math.floor((s.profile.study_minutes || 0) / 60) * 10;
-      const lt = longTime(hist);
+      const lt = {}; SC.alertsList(hist).forEach(f => { lt[f.variantId] = f; });
       const tasks = (s.tasks || []).slice().sort((a, b) => (b.total - b.done) - (a.total - a.done));
 
-      // المواد: التاسكات + الشارات
       const subjCards = tasks.length ? tasks.map(t => {
-        const rem = Math.max(0, t.total - t.done), info = subj(t.variant);
+        const rem = Math.max(0, t.total - t.done), inf = SC.info(t.variant);
         const pct = t.total ? Math.round(t.done / t.total * 100) : 0;
         const badges = [];
         if(t.total > 0 && rem === 0) badges.push('<span class="pv-b ok">✅ مكتملة</span>');
         if(rem > 0) badges.push(`<span class="pv-b acc">📚 متراكمة (${rem})</span>`);
         if(rem >= PRESSURE_TASKS) badges.push('<span class="pv-b hot">🔥 مضغوطة</span>');
         if(lt[t.variant]) badges.push('<span class="pv-b slow">⏱️ بتاخد وقت</span>');
-        return `<div class="stat-card" style="--card-seal:${esc(info.seal)}">
-          <div class="stat-card-name">${esc(info.name)}</div>
+        return `<div class="stat-card" style="--card-seal:${esc(inf.seal)}">
+          <div class="stat-card-name">${esc(inf.name)}</div>
           <div class="pv-badges">${badges.join('') || '<span class="pv-b">لسه من غير تاسكات</span>'}</div>
           <div class="stat-card-rows"><span>التاسكات: <b>${t.done}</b> من <b>${t.total}</b></span><span>الباقي: <b>${rem}</b></span></div>
           <span class="stat-bar-track pv-prog"><i class="stat-bar-fill" style="width:${pct}%"></i></span></div>`;
       }).join('') : '<div class="pv-empty">لسه الطالب مضافش تاسكات.</div>';
 
-      const alerts = Object.entries(lt).sort((a, b) => b[1].avg - a[1].avg).map(([k, v]) =>
-        `<div class="alert-item">⚠️ <b>${esc(subj(k).name)}</b> بتاخد وقت أطول من المعتاد: متوسطها <b>${fmtMin(v.avg)}</b> مقابل المتوسط العام <b>${fmtMin(v.base)}</b> على مدار ${v.n} مرة.</div>`).join('');
-
-      // النهاردة
-      const todayAgg = aggregate(todayRecs);
-      // آخر 7 أيام
-      const weekAgg = aggregate(last7);
-      // الأسابيع
-      const weeks = {};
-      hist.forEach(r => { const k = weekStart(r.date); weeks[k] = (weeks[k] || 0) + dayTotal(r); });
-      const weekRows = Object.entries(weeks).sort((a, b) => (a[0] < b[0] ? 1 : -1)).slice(0, 8)
-        .map(([k, m]) => { const d = new Date(k + 'T00:00:00Z'); return { label: `أسبوع ${d.getUTCDate()}/${d.getUTCMonth() + 1}`, value: m }; });
-      // نمط أيام الأسبوع
-      const wd = Array.from({ length: 7 }, () => ({ m: 0, n: 0 }));
-      hist.forEach(r => { const i = new Date(r.date + 'T00:00:00Z').getUTCDay(); wd[i].m += dayTotal(r); wd[i].n++; });
-      const wdRows = wd.map((x, i) => ({ label: WEEKDAYS[i], value: x.n ? x.m / x.n : 0 }));
-
-      // اليوم الشغال
       const day = s.day, curIdx = day ? (day.index || 0) : 0;
       const dayHtml = day && (day.items || []).length ? `
         <section class="pv-section"><h2 class="section-title">يوم الطالب دلوقتي</h2>
@@ -424,52 +375,63 @@
           <div class="pv-chips">${day.items.map((it, i) => `<span class="pv-chip${i < curIdx ? ' done' : i === curIdx ? ' now' : ''}">${esc(it.name || (it.kind === 'break' ? 'راحة' : '—'))}</span>`).join('')}</div>
         </section>` : '';
 
+      const todayCards = SC.todayCardsHtml(hist);
+      const hl = SC.highlightsHtml(hist), al = SC.alertsHtml(hist);
       return `
       <h2 class="section-title pv-statstitle">إحصائيات الطالب</h2>
       <div class="pv-tiles" id="pvTiles">
-        <div class="pv-tile"><small>النهاردة</small><b>${fmtMin(todayMin)}</b></div>
-        <div class="pv-tile"><small>آخر 7 أيام</small><b>${fmtMin(weekMin)}</b></div>
+        <div class="pv-tile"><small>النهاردة</small><b>${SC.fmtMinutes(todayMin)}</b></div>
+        <div class="pv-tile"><small>آخر 7 أيام</small><b>${SC.fmtMinutes(weekMin)}</b></div>
         <div class="pv-tile"><small>أيام مسجلة</small><b>${hist.length}</b></div>
         <div class="pv-tile"><small>النقاط</small><b>⭐ ${points}</b></div>
       </div>
       ${dayHtml}
-      ${alerts ? `<section class="pv-section"><h2 class="section-title">تنبيهات</h2><div class="alerts-list">${alerts}</div></section>` : ''}
+      ${todayCards ? `<section class="pv-section"><h2 class="section-title">النهاردة</h2><p class="section-note">المادة بتظهر أول ما تخلص مرحلة منها، وأجزاؤها في نفس اليوم بتتجمّع</p><div class="stat-cards">${todayCards}</div></section>` : ''}
+      ${hl ? `<section class="pv-section"><h2 class="section-title">الأكثر ضغطًا والأكثر راحة</h2>${hl}</section>` : ''}
+      ${al ? `<section class="pv-section"><h2 class="section-title">تنبيهات</h2><div class="alerts-list">${al}</div></section>` : ''}
       <section class="pv-section"><h2 class="section-title">المواد والتاسكات</h2>
         <p class="section-note">📚 متراكمة: فيها تاسكات لسه ما اتعملتش · 🔥 مضغوطة: باقي فيها ${PRESSURE_TASKS} تاسكات أو أكتر · ⏱️ بتاخد وقت: الطالب بيقعد فيها أطول من المعتاد · ✅ مكتملة</p>
         <div class="stat-cards">${subjCards}</div></section>
-      ${todayAgg.length ? `<section class="pv-section"><h2 class="section-title">النهاردة</h2>
-        ${bars(todayAgg.map(a => ({ label: subj(a.key).name, value: a.minutes, color: subj(a.key).seal })), fmtMin)}</section>` : ''}
       <section class="pv-section"><h2 class="section-title">المواد — آخر 7 أيام</h2>
-        ${weekAgg.length ? bars(weekAgg.map(a => ({ label: subj(a.key).name, value: a.minutes, color: subj(a.key).seal, note: a.count + ' مرة' })), fmtMin) : '<div class="pv-empty">مفيش مذاكرة مسجلة في آخر 7 أيام.</div>'}</section>
-      <section class="pv-section"><h2 class="section-title">الأسابيع</h2>
-        ${weekRows.length ? bars(weekRows, fmtMin) : '<div class="pv-empty">لسه مفيش بيانات.</div>'}</section>
-      <section class="pv-section"><h2 class="section-title">آخر الأيام</h2>
-        <div class="stat-recent-list">${hist.slice(0, 14).map(r => {
-          const names = [...new Set((r.entries || []).filter(e => e.kind !== 'break').map(e => e.kind === 'review' ? 'مراجعة' : subj(e.variantId).name))];
-          return `<div class="stat-recent-row"><span class="stat-recent-date">${fmtDateKey(r.date)}</span>
-            <span class="stat-recent-meta">${esc(names.join(' · ') || '—')}</span><b>${fmtMin(dayTotal(r))}</b></div>`;
-        }).join('') || '<div class="pv-empty">لسه مفيش أيام مسجلة.</div>'}</div></section>
+        <p class="section-note">${last7.length ? `بناءً على ${last7.length} يوم مسجل في آخر أسبوع` : 'مفيش أيام مسجلة في آخر 7 أيام.'}</p>
+        <div class="stat-cards">${SC.subjectCardsHtml(SC.computeSubjectAgg(last7))}</div>
+        <button type="button" class="all-weeks-btn" id="pvWeeksBtn">📅 جميع الأسابيع</button>
+        <div id="pvWeeks" class="${weeksOpen ? '' : 'hidden-view'}">${weeksOpen ? weeksHtml(hist) : ''}</div></section>
       <section class="pv-section"><h2 class="section-title">نمط أيام الأسبوع</h2>
-        <p class="section-note">متوسط وقت المذاكرة حسب يوم الأسبوع</p>${bars(wdRows, fmtMin)}</section>`;
+        <p class="section-note">متوسط وقت المذاكرة حسب يوم الأسبوع</p><div class="stat-bars">${SC.weekdayHtml(hist)}</div></section>
+      <section class="pv-section"><h2 class="section-title">آخر الأيام</h2>
+        <p class="section-note">اليوم بيتحسب باليوم اللي الطالب بدأه فيه، وفتراته (بدأت وخلصت امتى وقد إيه) تحت كل يوم</p>
+        <div class="stat-recent-list">${SC.recentDaysHtml(hist, 14) || '<div class="pv-empty">لسه مفيش أيام مسجلة.</div>'}</div></section>`;
     }
+
+    box.addEventListener('click', e => {
+      const wb = e.target.closest('#pvWeeksBtn');
+      if(wb){
+        weeksOpen = !weeksOpen;
+        const holder = box.querySelector('#pvWeeks');
+        holder.classList.toggle('hidden-view', !weeksOpen);
+        holder.innerHTML = weeksOpen ? weeksHtml(snap.history || []) : '';
+        return;
+      }
+      const t = e.target.closest('[data-week]');
+      if(t){ selWeek = +t.dataset.week; box.querySelector('#pvWeeks').innerHTML = weeksHtml(snap.history || []); }
+    });
 
     function paint(){
       const s = snap, pr = JSON.stringify([s.presence, s.day]);
       const stats = JSON.stringify([s.history, s.tasks, s.profile.study_minutes]);
-      if(first){
-        box.innerHTML = `<div id="pvHead"></div><div id="pvStats"></div>`;
-      }
+      if(first) box.innerHTML = `<div id="pvHead"></div><div id="pvStats"></div>`;
       if(first || pr !== sigPresence){
         sigPresence = pr;
-        document.getElementById('pvHead').innerHTML = headerHtml(s);
+        box.querySelector('#pvHead').innerHTML = headerHtml(s);
       }
       if(first || stats !== sigStats || pr !== sigPresence){
         const changed = !first && stats !== sigStats;
         sigStats = stats;
-        document.getElementById('pvStats').innerHTML = statsHtml(s);
+        box.querySelector('#pvStats').innerHTML = statsHtml(s);
         if(changed){
           UI.toast({ icon: '📊', message: 'في إحصائيات جديدة عن الطالب', duration: 5000 });
-          const t = document.getElementById('pvTiles'); if(t) t.classList.add('flash');
+          const t = box.querySelector('#pvTiles'); if(t) t.classList.add('flash');
         }
       }
       first = false;

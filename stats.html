@@ -30,8 +30,13 @@
   <div id="statsBody" class="hidden-view">
     <section class="stats-section hidden-view" id="todaySection">
       <h2 class="section-title">النهاردة</h2>
-      <p class="section-note">كل مادة بتتحسب هنا أول ما تخلصها، من غير ما تستنى آخر اليوم</p>
+      <p class="section-note">المادة بتظهر هنا أول ما تخلص مرحلة منها (الشرح مثلًا)، وكل مراحلها وأجزائها في نفس اليوم بتتجمّع على بعض</p>
       <div id="todayCards" class="stat-cards"></div>
+    </section>
+
+    <section class="stats-section hidden-view" id="highlightsSection">
+      <h2 class="section-title">الأكثر ضغطًا والأكثر راحة</h2>
+      <div id="highlightsBox"></div>
     </section>
 
     <section class="stats-section hidden-view" id="alertsSection">
@@ -62,6 +67,7 @@
 
     <section class="stats-section">
       <h2 class="section-title">آخر الأيام</h2>
+      <p class="section-note">اليوم بيتحسب باليوم اللي بدأته فيه، حتى لو عدّى منتصف الليل. ولو بدأت أكتر من يوم في نفس التاريخ بتظهر فتراتك (بدأت وخلصت امتى وقد إيه)</p>
       <div id="recentList" class="stat-recent-list"></div>
     </section>
   </div>
@@ -70,6 +76,6 @@
 <script src="js/core.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/layout.js"></script>
-<script>App.boot('stats').then(() => App.loadScripts(['js/stats-page.js']));</script>
+<script>App.boot('stats').then(() => App.loadScripts(['js/stats-core.js', 'js/stats-page.js']));</script>
 </body>
 </html>

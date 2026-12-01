@@ -123,40 +123,155 @@ body{ background-image:var(--page-bg); font-family:var(--font-body); }
   const origBreakCard = renderBreakCard;
   renderBreakCard = function(){ const r = origBreakCard.apply(this, arguments); updateUtilityButtonsVisibility(); return r; };
 
-  // نفس منطق study.js بالظبط، بس الدقايق صافي من غير الراحة (البريكات اللي في المسار نفسها بتفضل بوقتها الكامل)
-  closeEntryLog = function(index, endTs){
-    if(index == null || index < 0) return;
-    if(flow.entryStats[index]) return;
-    const entry = flow.subjects[index];
-    const startTs = flow.entryStarts[index];
-    if(!entry || startTs == null) return;
-    const minutes = Math.max(0, Math.round((entry.kind === 'break' ? (endTs - startTs) : netMs(startTs, endTs)) / 60000));
-    let tasksTotal = 0, tasksDone = 0;
+  /* ---------- تسجيل الإحصائيات (تحديث 15) ----------
+     - اليوم بيتسجل باليوم اللي الطالب بدأ فيه (flow.sessionDate)، حتى لو عدّى منتصف الليل.
+     - كل مادة بتتسجل أول ما تخلص مرحلة منها، وكل مراحلها وأجزائها في نفس اليوم بتتجمّع في سجل واحد.
+     - كل مرة الطالب يبدأ فيها يوم = "فترة" (بدأت/خلصت امتى وقد إيه) جوه سجل اليوم. */
+  const pad2 = n => String(n).padStart(2, '0');
+  const localKey = ts => { const d = new Date(ts); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
+  const round1 = n => Math.round(n * 10) / 10;
+
+  function ensureSession(){
+    if(!flow.sessionId){
+      const now = Date.now();
+      flow.sessionId = 's' + now.toString(36) + Math.random().toString(36).slice(2, 6);
+      flow.sessionStart = now;
+      flow.sessionDate = localKey(now);
+      persistFlow();
+    }
+  }
+  function histRecord(history){
+    ensureSession();
+    let rec = history.find(r => r.date === flow.sessionDate);
+    if(!rec){
+      rec = { date: flow.sessionDate, weekday: new Date(flow.sessionStart).getDay(), finishedAll: false, open: true, entries: [], stageStats: [], sessions: [] };
+      history.push(rec);
+    }
+    if(!rec.sessions) rec.sessions = [];
+    if(!rec.stageStats) rec.stageStats = [];
+    rec.open = true;
+    return rec;
+  }
+  function histSession(rec){
+    let ss = rec.sessions.find(x => x.id === flow.sessionId);
+    if(!ss){
+      ss = { id: flow.sessionId, start: flow.sessionStart, end: flow.sessionStart, minutes: 0, closed: false };
+      rec.sessions.push(ss);
+    }
+    return ss;
+  }
+  function saveHist(history){
+    history.sort((a, b) => (a.date < b.date ? -1 : 1));
+    while(history.length > 300) history.shift();
+    saveHistory(history);
+  }
+  function subjAgg(rec, entry){
+    const isRev = entry.kind === 'review';
+    let a = rec.entries.find(e => e.agg && e.kind === entry.kind && (isRev || e.variantId === entry.variantId));
+    if(!a){
+      const base = (!isRev && typeof CATALOG !== 'undefined' && CATALOG[entry.variantId]) ? CATALOG[entry.variantId].name : entry.displayName;
+      a = { kind: entry.kind, variantId: isRev ? null : entry.variantId, displayName: base, minutes: 0, stages: {}, parts: [], partTasks: {},
+            tasksTotal: 0, tasksDone: 0, agg: true };
+      rec.entries.push(a);
+    }
+    return a;
+  }
+  function setPartTasks(a, partIndex, c){
+    a.partTasks[partIndex] = c;
+    a.tasksTotal = 0; a.tasksDone = 0;
+    Object.values(a.partTasks).forEach(v => { a.tasksTotal += v.total; a.tasksDone += v.done; });
+  }
+  function countTasks(entry){
+    let total = 0, done = 0;
     if(entry.kind === 'subject'){
       const d = ensureVariant(subjectDataKey(entry.variantId, entry.partIndex));
       (entry.activeStages || []).forEach(st => {
         const list = d.tasks[st.id] || [];
-        tasksTotal += list.length;
-        tasksDone += list.filter(t => t.done).length;
+        total += list.length; done += list.filter(t => t.done).length;
       });
     } else if(entry.kind === 'review'){
       const d = ensureReviewData(reviewDataKey(entry.partIndex));
-      tasksTotal = d.tasks.length;
-      tasksDone = d.tasks.filter(t => t.done).length;
+      total = d.tasks.length; done = d.tasks.filter(t => t.done).length;
     }
-    const entryStat = { kind: entry.kind, variantId: entry.variantId || null, partIndex: entry.partIndex,
-      displayName: entry.displayName, minutes, tasksTotal, tasksDone };
-    flow.entryStats[index] = entryStat;
-    recordEntryToHistory(entryStat);
+    return { total, done };
+  }
+
+  // بداية اليوم = بداية فترة جديدة
+  const origStartDayFlow = startDayFlow;
+  startDayFlow = function(){
+    const r = origStartDayFlow.apply(this, arguments);
+    try{
+      flow.sessionId = null; ensureSession();
+      const history = loadHistory(), rec = histRecord(history); histSession(rec); saveHist(history);
+      persistFlow();
+    }catch(e){ console.warn('session start', e); }
+    return r;
   };
+  getOrCreateOpenTodayRecord = histRecord;
+  recordEntryToHistory = function(){};
+  recordStageStatToHistory = function(){};
+
   closeStageLog = function(endTs){
     if(!flow.currentStageKey) return;
     const meta = flow.currentStageMeta;
-    const minutes = Math.max(0, Math.round(netMs(flow.currentStageStart, endTs) / 60000));
+    const minutes = round1(netMs(flow.currentStageStart, endTs) / 60000);
     const stat = { variantId: meta.variantId, partIndex: meta.partIndex, stageId: meta.stageId, minutes };
-    flow.stageStats.push(stat);
-    recordStageStatToHistory(stat);
+    const entry = flow.subjects.find(s => s.kind === 'subject' && s.variantId === meta.variantId && s.partIndex === meta.partIndex);
+    try{
+      const history = loadHistory(), rec = histRecord(history), ss = histSession(rec);
+      rec.stageStats.push(Object.assign({}, stat, { sid: flow.sessionId }));
+      const a = subjAgg(rec, entry || { kind: 'subject', variantId: meta.variantId, displayName: meta.variantId });
+      a.minutes = round1(a.minutes + minutes);
+      a.stages[meta.stageId] = round1((a.stages[meta.stageId] || 0) + minutes);
+      if(a.parts.indexOf(meta.partIndex) < 0) a.parts.push(meta.partIndex);
+      if(entry) setPartTasks(a, meta.partIndex, countTasks(entry));
+      ss.minutes = round1(ss.minutes + minutes); ss.end = Date.now();
+      saveHist(history);
+    }catch(e){ console.warn('stage log', e); }
     flow.currentStageKey = null; flow.currentStageStart = null; flow.currentStageMeta = null;
+  };
+
+  closeEntryLog = function(index, endTs){
+    if(index == null || index < 0) return;
+    if(flow.entryStats[index]) return; // اتقفلت قبل كده
+    const entry = flow.subjects[index];
+    const startTs = flow.entryStarts[index];
+    if(!entry || startTs == null) return;
+    const wall = endTs - startTs;
+    const mins = entry.kind === 'break' ? wall : netMs(startTs, endTs);
+    const c = countTasks(entry);
+    flow.entryStats[index] = { kind: entry.kind, variantId: entry.variantId || null, partIndex: entry.partIndex,
+      displayName: entry.displayName, minutes: Math.max(0, Math.round(mins / 60000)), tasksTotal: c.total, tasksDone: c.done };
+    if(entry.kind !== 'subject' && entry.kind !== 'review') return;
+    try{
+      const history = loadHistory(), rec = histRecord(history), ss = histSession(rec);
+      const a = subjAgg(rec, entry);
+      if(a.parts.indexOf(entry.partIndex) < 0) a.parts.push(entry.partIndex);
+      setPartTasks(a, entry.partIndex, c);
+      if(entry.kind === 'review'){ // المراجعة مفيهاش مراحل، فوقتها بيتسجل مع قفل الخانة
+        const m = round1(mins / 60000);
+        a.minutes = round1(a.minutes + m); ss.minutes = round1(ss.minutes + m);
+      }
+      ss.end = Date.now();
+      saveHist(history);
+    }catch(e){ console.warn('entry log', e); }
+  };
+
+  finalizeDaySession = function(finishedAll){
+    closeStageLog(Date.now());
+    closeEntryLog(flow.loggedIndex, Date.now());
+    try{
+      ensureSession();
+      const history = loadHistory();
+      const rec = history.find(r => r.date === flow.sessionDate);
+      if(rec){
+        const ss = (rec.sessions || []).find(x => x.id === flow.sessionId);
+        if(ss){ ss.end = Date.now(); ss.closed = true; ss.finishedAll = !!finishedAll; }
+        rec.open = (rec.sessions || []).some(x => !x.closed);
+        rec.finishedAll = !!finishedAll;
+        saveHist(history);
+      }
+    }catch(e){ console.warn('finalize', e); }
   };
 
   /* ---------- تغيير المسار (مصلّح) ---------- */
